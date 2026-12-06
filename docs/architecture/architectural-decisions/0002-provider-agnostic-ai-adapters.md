@@ -14,7 +14,7 @@ ones without rewriting business logic.
 
 Isolate all provider-specific code behind a `ProviderPort` interface defined in
 the application layer. Providers are described by **capabilities**
-(`text`, `image_generation`, `image_edit`, `reference_understanding`,
+(`text`, `image_generation`, `image_editing`, `reference_understanding`,
 `video_generation`). Requests and responses use normalized types. A
 `ProviderRegistry` is the composition root. Errors are mapped to a normalized
 taxonomy and then to public error codes.

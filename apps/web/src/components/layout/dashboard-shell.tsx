@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ROUTES } from "../../lib/constants/routes";
 
+import type { SessionUser } from "../../server/application/ports";
+
 const NAV_ITEMS = [
   { href: ROUTES.dashboard, label: "Overview" },
   { href: ROUTES.brands, label: "Brands" },
@@ -9,7 +11,13 @@ const NAV_ITEMS = [
   { href: ROUTES.assets, label: "Assets" },
 ];
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+export function DashboardShell({
+  children,
+  user: _user,
+}: {
+  children: React.ReactNode;
+  user?: SessionUser | null;
+}) {
   return (
     <div className="flex min-h-screen bg-neutral-50">
       <aside className="hidden w-56 shrink-0 border-r border-neutral-200 bg-white md:block">

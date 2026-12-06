@@ -17,8 +17,11 @@ export type RequestGenerationInput = {
   provider: ProviderKind;
   capability: Capability;
   prompt: string;
+  negativePrompt?: string;
+  parameters?: Record<string, unknown>;
   correlationId?: string;
   idempotencyKey?: string;
+  createdBy?: Uuid | null;
 };
 
 /**
@@ -48,14 +51,27 @@ export class GenerationService {
     const correlationId = input.correlationId ?? randomUUID();
     const idempotencyKey = input.idempotencyKey ?? `${input.workspaceId}:${correlationId}`;
 
+    if (this.generations.findByIdempotencyKey) {
+      const existing = await this.generations.findByIdempotencyKey(
+        input.workspaceId,
+        idempotencyKey,
+      );
+      if (existing) {
+        return existing;
+      }
+    }
+
     const record = await this.generations.create({
       workspaceId: input.workspaceId,
       projectId: input.projectId ?? null,
       providerConnectionId: input.providerConnectionId ?? null,
       capability: input.capability,
       prompt: input.prompt,
+      negativePrompt: input.negativePrompt ?? null,
+      parameters: input.parameters,
       idempotencyKey,
       correlationId,
+      createdBy: input.createdBy ?? null,
     });
 
     await this.queue.enqueue({
@@ -97,7 +113,7 @@ export class GenerationService {
 
     this.logger.warn("generation.requires_reconciliation", {
       generationId: record.id,
-      providerRequestId: record.providerConnectionId,
+      providerRequestId: record.providerRequestId,
       status: record.status,
     });
 

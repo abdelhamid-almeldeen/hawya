@@ -9,6 +9,7 @@ export function makeGenerationRecord(
     workspaceId: "22222222-2222-4222-8222-222222222222",
     projectId: null,
     providerConnectionId: null,
+    providerRequestId: null,
     capability: "image_generation",
     status: "pending",
     prompt: "A warm, minimal product photo",

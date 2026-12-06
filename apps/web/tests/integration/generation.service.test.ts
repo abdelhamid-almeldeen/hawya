@@ -1,11 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { GenerationService } from "../../src/server/application/generation.service";
-import type { GenerationRepository } from "../../src/server/application/ports";
+import type { GenerationRepository, LoggerPort } from "../../src/server/application/ports";
 import type { GenerationRecord } from "../../src/server/domain/generation";
 import { InMemoryProviderAdapter } from "../../src/server/infrastructure/ai/in-memory.adapter";
 import { InMemoryQueue } from "../../src/server/jobs/queue";
-import { SilentLogger } from "../fixtures/logger";
+
+class RecordingLogger implements LoggerPort {
+  readonly warnings: Array<{ message: string; fields?: Record<string, unknown> }> = [];
+  debug(): void {}
+  info(): void {}
+  warn(message: string, fields?: Record<string, unknown>): void {
+    this.warnings.push({ message, fields });
+  }
+  error(): void {}
+}
 
 class InMemoryGenerationRepository implements GenerationRepository {
   private readonly rows = new Map<string, GenerationRecord>();
@@ -25,6 +34,7 @@ class InMemoryGenerationRepository implements GenerationRepository {
       workspaceId: command.workspaceId,
       projectId: command.projectId,
       providerConnectionId: command.providerConnectionId,
+      providerRequestId: null,
       capability: command.capability,
       status: "pending",
       prompt: command.prompt,
@@ -39,16 +49,41 @@ class InMemoryGenerationRepository implements GenerationRepository {
     return record;
   }
 
-  async updateStatus(id: string, status: GenerationRecord["status"]): Promise<GenerationRecord> {
+  async updateStatus(
+    id: string,
+    status: GenerationRecord["status"],
+    patch: Partial<GenerationRecord> = {},
+  ): Promise<GenerationRecord> {
     const record = this.rows.get(id);
     if (!record) throw new Error("Generation not found");
-    const updated: GenerationRecord = { ...record, status, updatedAt: new Date().toISOString() };
+    const updated: GenerationRecord = {
+      ...record,
+      ...patch,
+      status,
+      updatedAt: new Date().toISOString(),
+    };
     this.rows.set(id, updated);
     return updated;
   }
 
   async findById(id: string): Promise<GenerationRecord | null> {
     return this.rows.get(id) ?? null;
+  }
+
+  async findByIdempotencyKey(
+    workspaceId: string,
+    idempotencyKey: string,
+  ): Promise<GenerationRecord | null> {
+    for (const row of this.rows.values()) {
+      if (row.workspaceId === workspaceId && row.idempotencyKey === idempotencyKey) {
+        return row;
+      }
+    }
+    return null;
+  }
+
+  async listByWorkspace(workspaceId: string): Promise<GenerationRecord[]> {
+    return [...this.rows.values()].filter((row) => row.workspaceId === workspaceId);
   }
 }
 
@@ -59,13 +94,14 @@ function buildService() {
     enqueued.push("generation.image_generation");
   });
   const generations = new InMemoryGenerationRepository();
+  const logger = new RecordingLogger();
   const service = new GenerationService(
     new Map([["openai", new InMemoryProviderAdapter({ provider: "openai" })]]),
     generations,
     queue,
-    new SilentLogger(),
+    logger,
   );
-  return { service, enqueued, generations };
+  return { service, enqueued, generations, logger };
 }
 
 describe("GenerationService", () => {
@@ -130,5 +166,52 @@ describe("GenerationService", () => {
     await expect(
       service.reconcile({ generationId: record.id, provider: "openai" }),
     ).rejects.toThrow(/terminal state/);
+  });
+
+  it("logs providerRequestId (not providerConnectionId) during reconciliation", async () => {
+    const { service, generations, logger } = buildService();
+    const record = await service.requestGeneration({
+      workspaceId: "workspace-1",
+      providerConnectionId: "conn-abc",
+      provider: "openai",
+      capability: "image_generation",
+      prompt: "A product photo",
+    });
+    await generations.updateStatus(record.id, "unknown", {
+      providerRequestId: "req_vendor_999",
+    });
+
+    await service.reconcile({ generationId: record.id, provider: "openai" });
+    expect(logger.warnings).toHaveLength(1);
+    expect(logger.warnings[0]?.fields?.providerRequestId).toBe("req_vendor_999");
+  });
+
+  it("deduplicates repeated requests sharing the same workspace-scoped idempotencyKey", async () => {
+    const { service, enqueued } = buildService();
+    const first = await service.requestGeneration({
+      workspaceId: "workspace-1",
+      provider: "openai",
+      capability: "image_generation",
+      prompt: "A product photo",
+      idempotencyKey: "dup-key",
+    });
+    const second = await service.requestGeneration({
+      workspaceId: "workspace-1",
+      provider: "openai",
+      capability: "image_generation",
+      prompt: "A product photo",
+      idempotencyKey: "dup-key",
+    });
+    const otherWorkspace = await service.requestGeneration({
+      workspaceId: "workspace-2",
+      provider: "openai",
+      capability: "image_generation",
+      prompt: "A product photo",
+      idempotencyKey: "dup-key",
+    });
+
+    expect(second.id).toBe(first.id);
+    expect(otherWorkspace.id).not.toBe(first.id);
+    expect(enqueued).toHaveLength(2);
   });
 });

@@ -51,7 +51,9 @@ export class CompositionService {
     const ordered = [...layers].sort((a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id));
 
     const textLayers = ordered.filter((layer) => layer.type === "text");
-    const others = ordered.filter((layer) => layer.type !== "text");
+    const others = ordered.filter(
+      (layer) => layer.type !== "text" && layer.type !== "background",
+    );
 
     for (const layer of ordered) {
       if (layer.type === "background") {

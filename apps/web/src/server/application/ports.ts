@@ -45,6 +45,8 @@ export interface ProviderPort {
 export interface StoragePort {
   createSignedUploadUrl(path: string, contentType: string, expiresInSeconds: number): Promise<string>;
   createSignedReadUrl(path: string, expiresInSeconds: number): Promise<string>;
+  putObject(path: string, body: Uint8Array, contentType: string): Promise<void>;
+  getObject(path: string): Promise<{ bytes: Uint8Array; contentType: string }>;
   delete(path: string): Promise<void>;
 }
 
@@ -73,6 +75,8 @@ export interface GenerationRepository {
   create(command: CreateGenerationCommand): Promise<GenerationRecord>;
   updateStatus(id: string, status: GenerationRecord["status"], patch?: Partial<GenerationRecord>): Promise<GenerationRecord>;
   findById(id: string): Promise<GenerationRecord | null>;
+  findByIdempotencyKey?(workspaceId: string, idempotencyKey: string): Promise<GenerationRecord | null>;
+  listByWorkspace?(workspaceId: string, projectId?: string): Promise<GenerationRecord[]>;
 }
 
 export type SessionUser = {

@@ -1,6 +1,10 @@
 import "server-only";
 import { z } from "zod";
 
+const EnvBooleanSchema = z
+  .union([z.boolean(), z.enum(["true", "false"])])
+  .transform((value) => (typeof value === "boolean" ? value : value === "true"));
+
 /**
  * Server-side environment contract.
  *
@@ -15,8 +19,9 @@ const EnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
   DATABASE_URL: z.string().min(1).optional(),
   SECRET_ENCRYPTION_KEY_ID: z.string().min(1).optional(),
+  SECRET_ENCRYPTION_MASTER_KEY: z.string().min(1).optional(),
   SENTRY_DSN: z.string().optional(),
-  STRUCTURED_LOGGING: z.coerce.boolean().default(false),
+  STRUCTURED_LOGGING: EnvBooleanSchema.default(false),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

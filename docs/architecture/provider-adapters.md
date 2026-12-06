@@ -14,7 +14,7 @@ Providers are described by **capabilities**, not by vendor name:
 | --- | --- |
 | `text` | Text generation and structured prompt assistance |
 | `image_generation` | Generate a static image from a prompt |
-| `image_edit` | Edit or inpaint an existing image |
+| `image_editing` | Edit or inpaint an existing image |
 | `reference_understanding` | Understand a reference image (logo, product) |
 | `video_generation` | Generate video (later release) |
 

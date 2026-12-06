@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   // it because it lives outside the app directory.
   transpilePackages: ["@hawya/shared"],
   // Keep server-only dependencies out of the client bundle.
-  serverExternalPackages: ["@supabase/supabase-js"],
+  serverExternalPackages: ["@supabase/supabase-js", "sharp"],
 };
 
 export default nextConfig;

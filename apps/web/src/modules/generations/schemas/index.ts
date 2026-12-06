@@ -15,6 +15,7 @@ export const GenerationRecordSchema = z.object({
   workspaceId: z.uuid(),
   projectId: z.uuid().nullable(),
   providerConnectionId: z.uuid().nullable(),
+  providerRequestId: z.string().nullable(),
   capability: CapabilitySchema,
   status: GenerationStatusSchema,
   prompt: z.string(),

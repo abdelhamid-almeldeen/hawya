@@ -28,6 +28,15 @@ describe("server environment", () => {
   it("parses STRUCTURED_LOGGING as a boolean", () => {
     process.env.STRUCTURED_LOGGING = "true";
     expect(getEnv().STRUCTURED_LOGGING).toBe(true);
+
+    resetEnvCache();
+    process.env.STRUCTURED_LOGGING = "false";
+    expect(getEnv().STRUCTURED_LOGGING).toBe(false);
+  });
+
+  it("rejects invalid STRUCTURED_LOGGING values", () => {
+    process.env.STRUCTURED_LOGGING = "definitely-not-bool";
+    expect(() => getEnv()).toThrow(/Invalid environment/);
   });
 
   it("reports Supabase configuration state", () => {

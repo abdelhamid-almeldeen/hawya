@@ -1,5 +1,5 @@
 import "server-only";
-import type { StoragePort } from "../../application/ports";
+import type { StoragePort } from "@/server/application/ports";
 import { createSupabaseServerClient } from "../database/supabase";
 import {
   assertAllowedStorageContentType,

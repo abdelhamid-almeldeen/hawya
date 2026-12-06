@@ -1,5 +1,5 @@
-import { DashboardShell } from "../../components/layout/dashboard-shell";
-import { loadActiveWorkspaceContext, requirePageSession } from "../../server/auth-context";
+import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { loadActiveWorkspaceContext, requirePageSession } from "@/lib/server/auth-context";
 
 export const dynamic = "force-dynamic";
 

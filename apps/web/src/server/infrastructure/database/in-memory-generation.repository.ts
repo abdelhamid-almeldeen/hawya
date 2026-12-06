@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { GenerationRepository } from "../../application/ports";
-import type { CreateGenerationCommand, GenerationRecord } from "../../domain/generation";
-import { NotFoundError } from "../../domain/errors";
+import type { GenerationRepository } from "@/server/application/ports";
+import type { CreateGenerationCommand, GenerationRecord } from "@/server/domain/generation";
+import { NotFoundError } from "@/server/domain/errors";
 
 export class InMemoryGenerationRepository implements GenerationRepository {
   private readonly rows = new Map<string, GenerationRecord>();

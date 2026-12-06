@@ -3,10 +3,10 @@ import { PLATFORM_DIMENSIONS } from "@hawya/shared";
 import { AppError } from "@/lib/errors/app-error";
 import { toErrorResponse } from "@/lib/errors/http";
 import { ExportDesignVersionRequestSchema } from "@/modules/assets/schemas";
-import { requireWorkspaceContext } from "@/server/auth-context";
+import { requireWorkspaceContext } from "@/lib/server/auth-context";
 import { CompositionService } from "@/server/application/composition.service";
 import type { FontFaceAsset, ResolvedRenderAsset } from "@/server/application/ports";
-import { createServerContainer, getExportRateLimiter } from "@/server/container";
+import { createServerContainer, getExportRateLimiter } from "@/lib/server/container";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

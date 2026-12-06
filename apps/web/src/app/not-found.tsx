@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ROUTES } from "../lib/constants/routes";
+import { ROUTES } from "@/lib/constants/routes";
 
 export default function NotFound() {
   return (

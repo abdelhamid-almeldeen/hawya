@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
+import { z } from "zod";
 import {
   AspectRatioSchema,
   MAX_CTA_LENGTH,
@@ -9,18 +11,15 @@ import {
   type AspectRatio,
   type Platform,
 } from "@hawya/shared";
-import { Badge } from "../../../components/ui/badge";
-import { Button } from "../../../components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../../../components/ui/card";
-import { Input } from "../../../components/ui/input";
-import { EmptyState } from "../../../components/shared/empty-state";
-import type { BrandKit } from "../../brands/schemas";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { ROUTES } from "@/lib/constants/routes";
+import type { MaskedProviderConnection } from "@/modules/ai-providers/schemas";
+import type { BrandKit } from "@/modules/brands/schemas";
+import { GenerationRecordSchema } from "@/modules/generations/schemas";
 import {
   createBriefAction,
   deleteBriefAction,
@@ -32,13 +31,20 @@ import { BriefValidationService } from "../services";
 
 const validator = new BriefValidationService();
 
+const BriefGenerationResponseSchema = z.object({
+  generation: GenerationRecordSchema.optional(),
+  error: z.object({ message: z.string().optional() }).optional(),
+});
+
 export function BriefsManager({
   briefs,
   brandKits,
+  connections = [],
   canEdit,
 }: {
   briefs: CreativeBrief[];
   brandKits: BrandKit[];
+  connections?: MaskedProviderConnection[];
   canEdit: boolean;
 }) {
   const [editing, setEditing] = useState<CreativeBrief | null>(null);
@@ -54,6 +60,15 @@ export function BriefsManager({
   const [callToAction, setCallToAction] = useState("");
   const [visualDirection, setVisualDirection] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const imageConnections = connections.filter(
+    (c) => c.isActive && c.capabilities.includes("image_generation"),
+  );
+  const [selectedConnectionId, setSelectedConnectionId] = useState(imageConnections[0]?.id ?? "");
+  const [generatingBriefId, setGeneratingBriefId] = useState<string | null>(null);
+  const [genStatusByBrief, setGenStatusByBrief] = useState<
+    Record<string, { error: string | null; status: string | null }>
+  >({});
 
   const [createState, createAction, createPending] = useActionState<BriefActionState, FormData>(
     createBriefAction,
@@ -77,6 +92,54 @@ export function BriefsManager({
     setHeadline(brief?.headline ?? "");
     setCallToAction(brief?.callToAction ?? "");
     setVisualDirection(brief?.visualDirection ?? "");
+  }
+
+  async function handleGenerateFromBrief(brief: CreativeBrief, prompt: string) {
+    if (!selectedConnectionId) {
+      setGenStatusByBrief((prev) => ({
+        ...prev,
+        [brief.id]: { error: "Select an active image provider connection first.", status: null },
+      }));
+      return;
+    }
+
+    setGeneratingBriefId(brief.id);
+    setGenStatusByBrief((prev) => ({ ...prev, [brief.id]: { error: null, status: null } }));
+
+    try {
+      const res = await fetch("/api/generations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          providerConnectionId: selectedConnectionId,
+          capability: "image_generation",
+          prompt,
+          idempotencyKey: `brief:${brief.id}:${crypto.randomUUID()}`,
+          parameters: {
+            briefId: brief.id,
+            aspectRatio: brief.aspectRatio ?? "4:5",
+          },
+        }),
+      });
+      const parsed = BriefGenerationResponseSchema.parse(await res.json());
+      if (!res.ok || !parsed.generation) {
+        throw new Error(parsed.error?.message ?? "Generation request failed.");
+      }
+      setGenStatusByBrief((prev) => ({
+        ...prev,
+        [brief.id]: { error: null, status: parsed.generation?.status ?? "pending" },
+      }));
+    } catch (err) {
+      setGenStatusByBrief((prev) => ({
+        ...prev,
+        [brief.id]: {
+          error: err instanceof Error ? err.message : "Generation failed.",
+          status: null,
+        },
+      }));
+    } finally {
+      setGeneratingBriefId(null);
+    }
   }
 
   const selectedBrandKit = useMemo(
@@ -389,6 +452,26 @@ export function BriefsManager({
         </p>
       ) : null}
 
+      {canEdit && briefs.length > 0 && imageConnections.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-neutral-200 bg-white px-4 py-3 text-sm">
+          <label htmlFor="brief-gen-provider" className="font-medium text-neutral-700">
+            Generate from brief using:
+          </label>
+          <select
+            id="brief-gen-provider"
+            value={selectedConnectionId}
+            onChange={(e) => setSelectedConnectionId(e.target.value)}
+            className="h-9 rounded-md border border-neutral-300 bg-white px-2.5 text-sm"
+          >
+            {imageConnections.map((conn) => (
+              <option key={conn.id} value={conn.id}>
+                {conn.label} ({conn.provider})
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+
       {briefs.length === 0 ? (
         <EmptyState
           title="No creative briefs yet"
@@ -398,6 +481,10 @@ export function BriefsManager({
         <div className="grid gap-4 md:grid-cols-2">
           {briefs.map((brief) => {
             const linkedKit = brandKits.find((k) => k.id === brief.brandKitId) ?? null;
+            const renderedPrompt = validator.toProviderPrompt(brief, linkedKit);
+            const genState = genStatusByBrief[brief.id];
+            const isGenerating = generatingBriefId === brief.id;
+
             return (
               <Card key={brief.id}>
                 <CardHeader className="flex flex-row items-start justify-between gap-2">
@@ -419,10 +506,32 @@ export function BriefsManager({
                     <p className="text-sm text-neutral-600">{brief.objective}</p>
                   ) : null}
                   <pre className="whitespace-pre-wrap rounded bg-neutral-50 p-2.5 text-xs text-neutral-700">
-                    {validator.toProviderPrompt(brief, linkedKit)}
+                    {renderedPrompt}
                   </pre>
+
+                  {genState?.error ? (
+                    <p role="alert" className="text-xs text-red-600">
+                      {genState.error}
+                    </p>
+                  ) : null}
+                  {genState?.status ? (
+                    <p className="text-xs text-green-700">
+                      Generation {genState.status}.{" "}
+                      <Link href={ROUTES.assets} className="underline">
+                        View in Assets
+                      </Link>
+                    </p>
+                  ) : null}
+
                   {canEdit ? (
-                    <div className="flex items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Button
+                        size="sm"
+                        disabled={isGenerating || imageConnections.length === 0}
+                        onClick={() => handleGenerateFromBrief(brief, renderedPrompt)}
+                      >
+                        {isGenerating ? "Generating…" : "Generate image"}
+                      </Button>
                       <Button variant="outline" size="sm" onClick={() => loadBriefIntoForm(brief)}>
                         Edit
                       </Button>

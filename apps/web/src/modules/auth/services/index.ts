@@ -130,13 +130,13 @@ export class StubAuthService implements AuthPort {
  * the production build when it is not configured.
  */
 export async function createAuthService(): Promise<AuthPort> {
-  const { getEnv, hasSupabaseConfig } = await import("../../../server/config/env");
+  const { getEnv, hasSupabaseConfig } = await import("@/server/config/env");
   if (!hasSupabaseConfig()) {
     if (getEnv().NODE_ENV === "production") {
       throw new AuthNotConfiguredError();
     }
     return new StubAuthService();
   }
-  const { SupabaseAuthAdapter } = await import("../../../server/infrastructure/auth/supabase");
+  const { SupabaseAuthAdapter } = await import("@/server/infrastructure/auth/supabase");
   return new SupabaseAuthAdapter();
 }

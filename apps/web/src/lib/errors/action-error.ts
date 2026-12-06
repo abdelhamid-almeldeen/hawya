@@ -1,7 +1,7 @@
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { ZodError } from "zod";
 import { ErrorCodes, type ErrorCode } from "@hawya/shared";
-import { DomainError } from "../../server/domain/errors";
+import { DomainError } from "@/server/domain/errors";
 import { AppError } from "./app-error";
 
 export type ActionErrorPayload = {

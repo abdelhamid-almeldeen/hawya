@@ -13,38 +13,23 @@ import type {
   RequestAssetUploadInput,
   UploadConstraints,
 } from "../schemas/index";
-import type { AuditPort, StoragePort } from "../../../server/application/ports";
-import { ForbiddenError, NotFoundError, ValidationError } from "../../../server/domain/errors";
+import type { AuditPort, BrandAssetRepository, StoragePort } from "@/server/application/ports";
+import type { CreateBrandAssetData } from "@/server/domain/entities";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/server/domain/errors";
 import {
   assertWorkspaceStoragePath,
   buildWorkspaceStoragePath,
   sanitizeFileName,
-} from "../../../server/infrastructure/storage/path-validation";
+} from "@/server/infrastructure/storage/path-validation";
 import { assertCanCreateContent } from "@/server/security/authorization";
+
+export type { BrandAssetRepository };
+export type CreateBrandAssetRecordInput = CreateBrandAssetData;
 
 export const DEFAULT_UPLOAD_CONSTRAINTS: UploadConstraints = {
   maxBytes: MAX_UPLOAD_BYTES,
   allowedContentTypes: [...ALLOWED_UPLOAD_CONTENT_TYPES],
 };
-
-export type CreateBrandAssetRecordInput = {
-  id?: string;
-  workspaceId: string;
-  brandKitId: string | null;
-  kind: AssetKind;
-  storagePath: string;
-  fileName: string;
-  contentType: string;
-  byteSize: number;
-  createdBy: string | null;
-};
-
-export interface BrandAssetRepository {
-  create(input: CreateBrandAssetRecordInput): Promise<AssetMetadata>;
-  findById(id: string): Promise<AssetMetadata | null>;
-  listByWorkspace(workspaceId: string, kind?: AssetKind): Promise<AssetMetadata[]>;
-  delete(id: string): Promise<void>;
-}
 
 export class InMemoryBrandAssetRepository implements BrandAssetRepository {
   private readonly rows = new Map<string, AssetMetadata>();

@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { z } from "zod";
 import type { AspectRatio, ProjectStatus } from "@hawya/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { MaskedProviderConnection } from "@/modules/ai-providers/schemas";
+import { AssetMetadataSchema } from "@/modules/assets/schemas";
 import type { AssetWithSignedUrl } from "@/modules/assets/services";
 import type { BrandKit } from "@/modules/brands/schemas";
 import { restoreDesignVersionAction, saveDesignVersionAction } from "@/modules/composition/actions";
@@ -17,6 +19,10 @@ import { CompositionStudioPanel } from "./composition-studio-panel";
 import { GenerationPanel } from "./generation-panel";
 import { VersionExportPanel } from "./version-export-panel";
 
+const AssetsListResponseSchema = z.object({
+  assets: z.array(AssetMetadataSchema.extend({ signedUrl: z.string() })),
+});
+
 export function ProjectStudio({
   project: initialProject,
   brandKit,
@@ -24,7 +30,7 @@ export function ProjectStudio({
   initialAspectRatio,
   connections,
   initialGenerations,
-  assets,
+  assets: initialAssets,
   initialVersions,
   canEdit,
 }: {
@@ -40,6 +46,7 @@ export function ProjectStudio({
 }) {
   const router = useRouter();
   const [project, setProject] = useState<Project>(initialProject);
+  const [assets, setAssets] = useState<AssetWithSignedUrl[]>(initialAssets);
   const [versions, setVersions] = useState<DesignVersion[]>(initialVersions);
   const [statusError, setStatusError] = useState<string | null>(null);
 
@@ -82,6 +89,17 @@ export function ProjectStudio({
   const [compMessage, setCompMessage] = useState<string | null>(null);
   const [compError, setCompError] = useState<string | null>(null);
   const [exportVersionId, setExportVersionId] = useState<string>(latestVersion?.id ?? "");
+
+  async function refreshAssets() {
+    const res = await fetch("/api/assets");
+    if (res.ok) {
+      const parsed = AssetsListResponseSchema.safeParse(await res.json());
+      if (parsed.success) {
+        setAssets(parsed.data.assets);
+      }
+    }
+    router.refresh();
+  }
 
   async function handleStatusTransition(nextStatus: ProjectStatus) {
     setStatusError(null);
@@ -180,6 +198,7 @@ export function ProjectStudio({
         initialGenerations={initialGenerations}
         canEdit={canEdit}
         onUseBackground={(assetId) => setBackgroundAssetId(assetId || null)}
+        onAssetsChanged={refreshAssets}
       />
 
       <CompositionStudioPanel

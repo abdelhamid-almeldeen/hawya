@@ -1,7 +1,30 @@
-import type { Capability } from "@hawya/shared";
+import type {
+  AssetKind,
+  Capability,
+  GenerationStatus,
+  ProjectStatus,
+  WorkspaceRole,
+} from "@hawya/shared";
 import type { AuditEvent, BackgroundJob } from "../jobs/types";
 import type { CompositionDocument } from "../domain/composition";
-import type { ComputedBox } from "./composition.service";
+import type {
+  BrandAsset,
+  BrandKit,
+  CreateBrandAssetData,
+  CreateBrandKitData,
+  CreateCreativeBriefData,
+  CreateProjectData,
+  CreateProviderConnectionData,
+  CreativeBrief,
+  DesignVersion,
+  Project,
+  ProviderConnection,
+  UpdateBrandKitData,
+  UpdateCreativeBriefData,
+  UpdateWorkspaceData,
+  Workspace,
+  WorkspaceMembership,
+} from "../domain/entities";
 import type { CreateGenerationCommand, GenerationRecord } from "../domain/generation";
 import type {
   ConnectionValidationResult,
@@ -10,6 +33,7 @@ import type {
   NormalizedTextRequest,
   ProviderResult,
 } from "../domain/provider/types";
+import type { ComputedBox } from "./composition.service";
 
 export type {
   ConnectionValidationResult,
@@ -17,6 +41,12 @@ export type {
   NormalizedImageRequest,
   NormalizedTextRequest,
   ProviderResult,
+};
+
+export type ReconciliationResult = {
+  status: GenerationStatus;
+  providerRequestId?: string | null;
+  error?: { category: string; message: string } | null;
 };
 
 /**
@@ -36,6 +66,7 @@ export interface ProviderPort {
   generateText?(request: NormalizedTextRequest, secretRef: string): Promise<ProviderResult>;
   describeReference?(assetId: string, secretRef: string): Promise<{ description: string }>;
   listModels?(secretRef: string): Promise<ModelRef[]>;
+  reconcileGeneration?(providerRequestId: string, secretRef: string): Promise<ReconciliationResult>;
 }
 
 export interface StoragePort {
@@ -69,6 +100,75 @@ export interface LoggerPort {
 
 export interface QueuePort {
   enqueue(job: BackgroundJob): Promise<void>;
+  hasHandler?(type: string): boolean;
+}
+
+export interface WorkspaceRepository {
+  create(input: { ownerId: string; name: string; slug: string }): Promise<Workspace>;
+  findBySlug(slug: string): Promise<Workspace | null>;
+  findById(id: string): Promise<Workspace | null>;
+  listByOwner(ownerId: string): Promise<Workspace[]>;
+  listByUser(userId: string): Promise<WorkspaceMembership[]>;
+  getMemberRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null>;
+  update(id: string, patch: UpdateWorkspaceData): Promise<Workspace>;
+  delete(id: string): Promise<void>;
+}
+
+export interface BrandKitRepository {
+  create(input: { workspaceId: string } & CreateBrandKitData): Promise<BrandKit>;
+  findById(id: string): Promise<BrandKit | null>;
+  listByWorkspace(workspaceId: string): Promise<BrandKit[]>;
+  update(id: string, input: UpdateBrandKitData): Promise<BrandKit>;
+  delete(id: string): Promise<void>;
+}
+
+export interface BrandAssetRepository {
+  create(input: CreateBrandAssetData): Promise<BrandAsset>;
+  findById(id: string): Promise<BrandAsset | null>;
+  listByWorkspace(workspaceId: string, kind?: AssetKind): Promise<BrandAsset[]>;
+  delete(id: string): Promise<void>;
+}
+
+export interface CreativeBriefRepository {
+  create(
+    input: { workspaceId: string; createdBy: string | null } & CreateCreativeBriefData,
+  ): Promise<CreativeBrief>;
+  findById(id: string): Promise<CreativeBrief | null>;
+  listByWorkspace(workspaceId: string): Promise<CreativeBrief[]>;
+  update(id: string, input: UpdateCreativeBriefData): Promise<CreativeBrief>;
+  delete(id: string): Promise<void>;
+}
+
+export interface ProviderConnectionRepository {
+  create(
+    input: { workspaceId: string; createdBy?: string | null } & CreateProviderConnectionData,
+  ): Promise<ProviderConnection>;
+  findById(id: string): Promise<ProviderConnection | null>;
+  listByWorkspace(workspaceId: string): Promise<ProviderConnection[]>;
+  setActive(id: string, isActive: boolean): Promise<ProviderConnection>;
+  delete(id: string): Promise<void>;
+}
+
+export interface ProjectRepository {
+  create(
+    input: { workspaceId: string; createdBy: string | null } & CreateProjectData,
+  ): Promise<Project>;
+  findById(id: string): Promise<Project | null>;
+  listByWorkspace(workspaceId: string): Promise<Project[]>;
+  updateStatus(id: string, status: ProjectStatus): Promise<Project>;
+  delete(id: string): Promise<void>;
+}
+
+export interface DesignVersionRepository {
+  createNextVersion(input: {
+    workspaceId: string;
+    projectId: string;
+    backgroundAssetId: string | null;
+    composition: CompositionDocument;
+    createdBy: string | null;
+  }): Promise<DesignVersion>;
+  findById(id: string): Promise<DesignVersion | null>;
+  listByProject(workspaceId: string, projectId: string): Promise<DesignVersion[]>;
 }
 
 export interface GenerationRepository {

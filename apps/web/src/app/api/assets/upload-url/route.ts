@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { AppError } from "@/lib/errors/app-error";
 import { toErrorResponse } from "@/lib/errors/http";
 import { RequestAssetUploadInputSchema } from "@/modules/assets/schemas";
-import { requireWorkspaceContext } from "@/server/auth-context";
-import { createServerContainer, getAssetUploadRateLimiter } from "@/server/container";
+import { requireWorkspaceContext } from "@/lib/server/auth-context";
+import { createServerContainer, getAssetUploadRateLimiter } from "@/lib/server/container";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

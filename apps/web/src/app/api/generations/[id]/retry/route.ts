@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { uuidSchema } from "@hawya/shared";
-import { toErrorResponse } from "../../../../../lib/errors/http";
-import { requireSessionUser } from "../../../../../server/auth-context";
-import { createServerContainer } from "../../../../../server/container";
+import { toErrorResponse } from "@/lib/errors/http";
+import { requireSessionUser } from "@/lib/server/auth-context";
+import { createServerContainer } from "@/lib/server/container";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

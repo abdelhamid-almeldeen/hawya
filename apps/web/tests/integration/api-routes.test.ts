@@ -11,7 +11,7 @@ import { POST as reconcilePost } from "../../src/app/api/generations/[id]/reconc
 import { POST as retryPost } from "../../src/app/api/generations/[id]/retry/route";
 import { POST as exportPost } from "../../src/app/api/export/route";
 import { StubAuthService } from "../../src/modules/auth/services";
-import { createServerContainer } from "../../src/server/container";
+import { createServerContainer } from "../../src/lib/server/container";
 
 let currentUser: { id: string; email: string; fullName: string | null } | null = null;
 let currentWorkspaceId: string | null = null;
@@ -139,23 +139,53 @@ describe("HTTP API Route Boundaries (Seam 2)", () => {
     expect(finalizeRes.status).toBe(201);
 
     // 2. Register local provider + project + trigger generation
-    const conn = await container.providerManagement.createWithApiKey({
-      workspaceId: ws.id,
-      actorId: currentUser!.id,
-      role: "owner",
-      input: {
+    const conn = await container.providerManagement.createWithApiKey(
+      { workspaceId: ws.id, actorId: currentUser!.id, role: "owner" },
+      {
         provider: "other",
         label: "Local",
         apiKey: "sk-local-1234",
-        capabilities: ["image_generation"],
+        capabilities: ["image_generation", "text", "image_editing"],
       },
-    });
+    );
     const project = await container.projects.create(
       ws.id,
       currentUser!.id,
       { name: "HTTP Project", brandKitId: null, briefId: null },
       "owner",
     );
+
+    // Text capability is handled cleanly (201 succeeded)
+    const textGenRes = await generationsPost(
+      new NextRequest("http://localhost:3000/api/generations", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          providerConnectionId: conn.id,
+          capability: "text",
+          prompt: "Write a short tagline",
+        }),
+      }),
+    );
+    expect(textGenRes.status).toBe(201);
+    const textGenData = (await textGenRes.json()) as { generation: { status: string } };
+    expect(textGenData.generation.status).toBe("succeeded");
+
+    // Unhandled capability (image_editing) must return 400 validation error, never 500
+    const unsupportedGenRes = await generationsPost(
+      new NextRequest("http://localhost:3000/api/generations", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          providerConnectionId: conn.id,
+          capability: "image_editing",
+          prompt: "Edit backdrop",
+        }),
+      }),
+    );
+    expect(unsupportedGenRes.status).toBe(400);
 
     const genRes = await generationsPost(
       new NextRequest("http://localhost:3000/api/generations", {

@@ -1,6 +1,6 @@
 import type { ProviderKind } from "@hawya/shared";
-import { AppError } from "../../../lib/errors/app-error";
-import type { ProviderPort } from "../../application/ports";
+import { AppError } from "@/lib/errors/app-error";
+import type { ProviderPort } from "@/server/application/ports";
 
 /**
  * Registry mapping provider kinds to their adapters.

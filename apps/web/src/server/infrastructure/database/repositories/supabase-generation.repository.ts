@@ -1,7 +1,7 @@
 import "server-only";
 import type { Capability, GenerationStatus } from "@hawya/shared";
-import type { GenerationRepository } from "../../../application/ports";
-import type { CreateGenerationCommand, GenerationRecord } from "../../../domain/generation";
+import type { GenerationRepository } from "@/server/application/ports";
+import type { CreateGenerationCommand, GenerationRecord } from "@/server/domain/generation";
 import { createSupabaseServerClient } from "../supabase";
 import { throwMappedSupabaseError } from "../errors";
 

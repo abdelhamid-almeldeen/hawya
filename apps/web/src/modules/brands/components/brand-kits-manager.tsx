@@ -2,18 +2,12 @@
 
 import { useActionState, useState } from "react";
 import { ToneOfVoiceSchema } from "@hawya/shared";
-import { Badge } from "../../../components/ui/badge";
-import { Button } from "../../../components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../../../components/ui/card";
-import { Input } from "../../../components/ui/input";
-import { EmptyState } from "../../../components/shared/empty-state";
-import type { AssetMetadata } from "../../assets/schemas";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/shared/empty-state";
+import type { AssetMetadata } from "@/modules/assets/schemas";
 import {
   createBrandKitAction,
   deleteBrandKitAction,

@@ -2,20 +2,14 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { Badge } from "../../../components/ui/badge";
-import { Button } from "../../../components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../../../components/ui/card";
-import { Input } from "../../../components/ui/input";
-import { EmptyState } from "../../../components/shared/empty-state";
-import { ROUTES } from "../../../lib/constants/routes";
-import type { BrandKit } from "../../brands/schemas";
-import type { CreativeBrief } from "../../creative-briefs/schemas";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/shared/empty-state";
+import { ROUTES } from "@/lib/constants/routes";
+import type { BrandKit } from "@/modules/brands/schemas";
+import type { CreativeBrief } from "@/modules/creative-briefs/schemas";
 import { createProjectAction, deleteProjectAction, type ProjectActionState } from "../actions";
 import type { Project } from "../schemas";
 

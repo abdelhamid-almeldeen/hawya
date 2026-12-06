@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { MAX_CTA_LENGTH, MAX_HEADLINE_LENGTH, type WorkspaceRole } from "@hawya/shared";
+import type { CreativeBriefRepository } from "@/server/application/ports";
 import type { CreateBriefInput, CreativeBrief, UpdateBriefInput } from "../schemas/index";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/domain/errors";
 import { assertCanCreateContent } from "@/server/security/authorization";
-import type { BrandKit } from "../../brands/schemas/index";
+import type { BrandKit } from "@/modules/brands/schemas/index";
+
+export type { CreativeBriefRepository };
 
 /**
  * Brief validation and normalization.
@@ -68,16 +71,6 @@ export class BriefValidationService {
     }
     return lines.join("\n");
   }
-}
-
-export interface CreativeBriefRepository {
-  create(
-    input: { workspaceId: string; createdBy: string | null } & CreateBriefInput,
-  ): Promise<CreativeBrief>;
-  findById(id: string): Promise<CreativeBrief | null>;
-  listByWorkspace(workspaceId: string): Promise<CreativeBrief[]>;
-  update(id: string, input: UpdateBriefInput): Promise<CreativeBrief>;
-  delete(id: string): Promise<void>;
 }
 
 export class InMemoryCreativeBriefRepository implements CreativeBriefRepository {

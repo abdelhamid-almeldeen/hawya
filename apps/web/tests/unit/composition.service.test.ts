@@ -80,6 +80,25 @@ describe("CompositionService", () => {
     });
   });
 
+  it("computes exact pixel boxes for text layers from validated position and size", () => {
+    const layers = [
+      layer({
+        id: "headline",
+        type: "text",
+        position: { x: 0.1, y: 0.25 },
+        size: { width: 0.8, height: 0.15 },
+        zIndex: 1,
+      }),
+    ];
+    const layout = service.computeLayout("4:5", layers);
+    expect(layout.get("headline")).toEqual({
+      x: 108,
+      y: 337.5,
+      width: 864,
+      height: 202.5,
+    });
+  });
+
   it("rejects out-of-bounds positions", () => {
     const layers = [layer({ position: { x: 1.5, y: 0 } })];
     expect(() => service.computeLayout("4:5", layers)).toThrow(/position/);

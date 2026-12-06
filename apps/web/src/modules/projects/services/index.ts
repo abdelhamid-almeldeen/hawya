@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ProjectStatus, WorkspaceRole } from "@hawya/shared";
+import type { ProjectRepository } from "@/server/application/ports";
 import {
   ALLOWED_PROJECT_STATUS_TRANSITIONS,
   type CreateProjectInput,
@@ -8,15 +9,7 @@ import {
 import { ForbiddenError, NotFoundError } from "@/server/domain/errors";
 import { assertCanCreateContent } from "@/server/security/authorization";
 
-export interface ProjectRepository {
-  create(
-    input: { workspaceId: string; createdBy: string | null } & CreateProjectInput,
-  ): Promise<Project>;
-  findById(id: string): Promise<Project | null>;
-  listByWorkspace(workspaceId: string): Promise<Project[]>;
-  updateStatus(id: string, status: ProjectStatus): Promise<Project>;
-  delete(id: string): Promise<void>;
-}
+export type { ProjectRepository };
 
 export class InMemoryProjectRepository implements ProjectRepository {
   private readonly rows = new Map<string, Project>();

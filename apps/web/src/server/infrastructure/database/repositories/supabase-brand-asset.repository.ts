@@ -1,10 +1,7 @@
 import "server-only";
 import type { AssetKind } from "@hawya/shared";
-import type { AssetMetadata } from "../../../../modules/assets/schemas";
-import type {
-  BrandAssetRepository,
-  CreateBrandAssetRecordInput,
-} from "../../../../modules/assets/services";
+import type { BrandAssetRepository } from "@/server/application/ports";
+import type { BrandAsset, CreateBrandAssetData } from "@/server/domain/entities";
 import { createSupabaseServerClient } from "../supabase";
 import { throwMappedSupabaseError } from "../errors";
 
@@ -21,7 +18,7 @@ type BrandAssetRow = {
   created_at: string;
 };
 
-function toAssetMetadata(row: BrandAssetRow): AssetMetadata {
+function toAssetMetadata(row: BrandAssetRow): BrandAsset {
   return {
     id: row.id,
     workspaceId: row.workspace_id,
@@ -37,7 +34,7 @@ function toAssetMetadata(row: BrandAssetRow): AssetMetadata {
 }
 
 export class SupabaseBrandAssetRepository implements BrandAssetRepository {
-  async create(input: CreateBrandAssetRecordInput): Promise<AssetMetadata> {
+  async create(input: CreateBrandAssetData): Promise<BrandAsset> {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
       .from("brand_assets")
@@ -59,7 +56,7 @@ export class SupabaseBrandAssetRepository implements BrandAssetRepository {
     return toAssetMetadata(data);
   }
 
-  async findById(id: string): Promise<AssetMetadata | null> {
+  async findById(id: string): Promise<BrandAsset | null> {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
       .from("brand_assets")
@@ -71,7 +68,7 @@ export class SupabaseBrandAssetRepository implements BrandAssetRepository {
     return data ? toAssetMetadata(data) : null;
   }
 
-  async listByWorkspace(workspaceId: string, kind?: AssetKind): Promise<AssetMetadata[]> {
+  async listByWorkspace(workspaceId: string, kind?: AssetKind): Promise<BrandAsset[]> {
     const supabase = await createSupabaseServerClient();
     let query = supabase
       .from("brand_assets")

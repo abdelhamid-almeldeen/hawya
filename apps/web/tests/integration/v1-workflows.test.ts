@@ -189,37 +189,31 @@ describe("V1 end-to-end module workflows (Seam 1)", () => {
 
     // 5. Provider connection: member blocked, owner allowed, secret masked
     await expect(
-      providerMgmt.createWithApiKey({
-        workspaceId: ws.id,
-        actorId: memberId,
-        role: "member",
-        input: {
+      providerMgmt.createWithApiKey(
+        { workspaceId: ws.id, actorId: memberId, role: "member" },
+        {
           provider: "other",
           label: "Blocked",
           apiKey: "secret-1234",
           capabilities: ["image_generation"],
         },
-      }),
+      ),
     ).rejects.toThrow(/admins and owners/);
 
-    const conn = await providerMgmt.createWithApiKey({
-      workspaceId: ws.id,
-      actorId: ownerId,
-      role: "owner",
-      input: {
+    const conn = await providerMgmt.createWithApiKey(
+      { workspaceId: ws.id, actorId: ownerId, role: "owner" },
+      {
         provider: "other",
         label: "Local Generator",
         apiKey: "sk-local-demo-9876",
         capabilities: ["image_generation"],
       },
-    });
+    );
     expect(JSON.stringify(conn)).not.toContain("sk-local-demo-9876");
-    const validation = await providerMgmt.validate({
-      workspaceId: ws.id,
-      actorId: ownerId,
-      role: "owner",
-      connectionId: conn.id,
-    });
+    const validation = await providerMgmt.validate(
+      { workspaceId: ws.id, actorId: ownerId, role: "owner" },
+      conn.id,
+    );
     expect(validation.ok).toBe(true);
 
     // 6. Project & Generation

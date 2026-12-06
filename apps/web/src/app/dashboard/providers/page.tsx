@@ -1,11 +1,8 @@
-import Link from "next/link";
-import { Button } from "../../../components/ui/button";
-import { EmptyState } from "../../../components/shared/empty-state";
-import { ROUTES } from "../../../lib/constants/routes";
-import { ProvidersManager } from "../../../modules/ai-providers/components/providers-manager";
-import { loadActiveWorkspaceContext, requirePageSession } from "../../../server/auth-context";
-import { createServerContainer } from "../../../server/container";
-import { canManageMembers } from "../../../server/security/authorization";
+import { NoWorkspaceState } from "@/components/shared/no-workspace-state";
+import { loadActiveWorkspaceContext, requirePageSession } from "@/lib/server/auth-context";
+import { createServerContainer } from "@/lib/server/container";
+import { ProvidersManager } from "@/modules/ai-providers/components/providers-manager";
+import { canManageMembers } from "@/server/security/authorization";
 
 export const dynamic = "force-dynamic";
 
@@ -15,17 +12,7 @@ export default async function ProvidersPage() {
 
   if (!ctx.workspace || !ctx.role) {
     return (
-      <div className="mx-auto max-w-2xl">
-        <EmptyState
-          title="No active workspace"
-          description="Create a workspace first before managing AI provider connections."
-          action={
-            <Link href={ROUTES.dashboard}>
-              <Button>Go to overview</Button>
-            </Link>
-          }
-        />
-      </div>
+      <NoWorkspaceState description="Create a workspace first before managing AI provider connections." />
     );
   }
 

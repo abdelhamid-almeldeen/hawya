@@ -1,72 +1,60 @@
 import "server-only";
-import { GenerationService } from "./application/generation.service";
-import { GenerationWorker } from "./application/generation-worker";
-import { ProviderRegistry } from "./infrastructure/ai/registry";
-import { InMemoryProviderAdapter } from "./infrastructure/ai/in-memory.adapter";
-import { OpenAiProviderAdapter } from "./infrastructure/ai/openai.adapter";
-import { SharpRenderAdapter } from "./infrastructure/rendering/sharp-render.adapter";
-import { InMemoryStorageAdapter } from "./infrastructure/storage/in-memory";
-import { SupabaseStorageAdapter } from "./infrastructure/storage/supabase";
-import { InMemoryGenerationRepository } from "./infrastructure/database/in-memory-generation.repository";
-import { SupabaseWorkspaceRepository } from "./infrastructure/database/repositories/supabase-workspace.repository";
-import { SupabaseBrandKitRepository } from "./infrastructure/database/repositories/supabase-brand-kit.repository";
-import { SupabaseBrandAssetRepository } from "./infrastructure/database/repositories/supabase-brand-asset.repository";
-import { SupabaseCreativeBriefRepository } from "./infrastructure/database/repositories/supabase-creative-brief.repository";
-import { SupabaseProviderConnectionRepository } from "./infrastructure/database/repositories/supabase-provider-connection.repository";
-import { SupabaseProjectRepository } from "./infrastructure/database/repositories/supabase-project.repository";
-import { SupabaseDesignVersionRepository } from "./infrastructure/database/repositories/supabase-design-version.repository";
-import { SupabaseGenerationRepository } from "./infrastructure/database/repositories/supabase-generation.repository";
-import { SupabaseAuditAdapter } from "./infrastructure/database/repositories/supabase-audit.adapter";
-import { InMemoryQueue } from "./jobs/queue";
-import { logger } from "./observability/logger";
-import { LoggerAuditAdapter } from "./security/audit";
-import { InMemoryRateLimiter } from "./security/rate-limit";
-import { createSecretsPort } from "./security/secrets";
-import { getEnv, hasSupabaseConfig } from "./config/env";
+import { GenerationService } from "@/server/application/generation.service";
+import { GenerationWorker } from "@/server/application/generation-worker";
 import type {
   AuditPort,
+  BrandAssetRepository,
+  BrandKitRepository,
+  CreativeBriefRepository,
+  DesignVersionRepository,
   GenerationRepository,
+  ProjectRepository,
+  ProviderConnectionRepository,
   RenderPort,
   SecretsPort,
   StoragePort,
-} from "./application/ports";
-import {
-  InMemoryWorkspaceRepository,
-  WorkspaceService,
-  type WorkspaceRepository,
-} from "../modules/workspaces/services";
-import {
-  BrandKitService,
-  InMemoryBrandKitRepository,
-  type BrandKitRepository,
-} from "../modules/brands/services";
-import {
-  BrandAssetService,
-  InMemoryBrandAssetRepository,
-  type BrandAssetRepository,
-} from "../modules/assets/services";
-import {
-  CreativeBriefService,
-  InMemoryCreativeBriefRepository,
-  type CreativeBriefRepository,
-} from "../modules/creative-briefs/services";
+  WorkspaceRepository,
+} from "@/server/application/ports";
+import { getEnv, hasSupabaseConfig } from "@/server/config/env";
+import { InMemoryProviderAdapter } from "@/server/infrastructure/ai/in-memory.adapter";
+import { OpenAiProviderAdapter } from "@/server/infrastructure/ai/openai.adapter";
+import { ProviderRegistry } from "@/server/infrastructure/ai/registry";
+import { InMemoryGenerationRepository } from "@/server/infrastructure/database/in-memory-generation.repository";
+import { SupabaseAuditAdapter } from "@/server/infrastructure/database/repositories/supabase-audit.adapter";
+import { SupabaseBrandAssetRepository } from "@/server/infrastructure/database/repositories/supabase-brand-asset.repository";
+import { SupabaseBrandKitRepository } from "@/server/infrastructure/database/repositories/supabase-brand-kit.repository";
+import { SupabaseCreativeBriefRepository } from "@/server/infrastructure/database/repositories/supabase-creative-brief.repository";
+import { SupabaseDesignVersionRepository } from "@/server/infrastructure/database/repositories/supabase-design-version.repository";
+import { SupabaseGenerationRepository } from "@/server/infrastructure/database/repositories/supabase-generation.repository";
+import { SupabaseProjectRepository } from "@/server/infrastructure/database/repositories/supabase-project.repository";
+import { SupabaseProviderConnectionRepository } from "@/server/infrastructure/database/repositories/supabase-provider-connection.repository";
+import { SupabaseWorkspaceRepository } from "@/server/infrastructure/database/repositories/supabase-workspace.repository";
+import { SharpRenderAdapter } from "@/server/infrastructure/rendering/sharp-render.adapter";
+import { InMemoryStorageAdapter } from "@/server/infrastructure/storage/in-memory";
+import { SupabaseStorageAdapter } from "@/server/infrastructure/storage/supabase";
+import { InMemoryQueue } from "@/server/jobs/queue";
+import { logger } from "@/server/observability/logger";
+import { LoggerAuditAdapter } from "@/server/security/audit";
+import { InMemoryRateLimiter } from "@/server/security/rate-limit";
+import { createSecretsPort } from "@/server/security/secrets";
 import {
   InMemoryProviderConnectionRepository,
   ProviderConnectionManagementService,
   ProviderConnectionService,
-  type ProviderConnectionRepository,
-} from "../modules/ai-providers/services";
-import {
-  InMemoryProjectRepository,
-  ProjectService,
-  type ProjectRepository,
-} from "../modules/projects/services";
+} from "@/modules/ai-providers/services";
+import { BrandAssetService, InMemoryBrandAssetRepository } from "@/modules/assets/services";
+import { BrandKitService, InMemoryBrandKitRepository } from "@/modules/brands/services";
 import {
   DesignVersionService,
   InMemoryDesignVersionRepository,
-  type DesignVersionRepository,
-} from "../modules/composition/services";
-import { GenerationModuleService } from "../modules/generations/services";
+} from "@/modules/composition/services";
+import {
+  CreativeBriefService,
+  InMemoryCreativeBriefRepository,
+} from "@/modules/creative-briefs/services";
+import { GenerationModuleService } from "@/modules/generations/services";
+import { InMemoryProjectRepository, ProjectService } from "@/modules/projects/services";
+import { InMemoryWorkspaceRepository, WorkspaceService } from "@/modules/workspaces/services";
 
 type DevMemoryStores = {
   workspaces: WorkspaceRepository;
@@ -222,6 +210,7 @@ export function createServerContainer(): ServerContainer {
     logger,
   );
   queue.register("generation.image_generation", (payload) => worker.processImageJob(payload));
+  queue.register("generation.text", (payload) => worker.processTextJob(payload));
 
   const generationService = new GenerationService(registry.asMap(), generationsRepo, queue, logger);
   const generations = new GenerationModuleService(

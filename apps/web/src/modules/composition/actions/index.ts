@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { ROUTES } from "../../../lib/constants/routes";
-import { toActionError } from "../../../lib/errors/action-error";
-import { requireWorkspaceContext } from "../../../server/auth-context";
-import { createServerContainer } from "../../../server/container";
+import { ROUTES } from "@/lib/constants/routes";
+import { toActionError } from "@/lib/errors/action-error";
+import { requireWorkspaceContext } from "@/lib/server/auth-context";
+import { createServerContainer } from "@/lib/server/container";
 import { SaveDesignVersionInputSchema, type DesignVersion } from "../schemas";
 
 export type CompositionActionResult =

@@ -62,6 +62,18 @@ describe("architecture boundaries", () => {
     }
   });
 
+  it("server layers never depend on feature modules", () => {
+    const files = walk(SERVER);
+    expect(files.length).toBeGreaterThan(0);
+
+    for (const file of files) {
+      for (const imported of importsOf(file)) {
+        const dependsOnModules = /(^|\/)modules(\/|$)/.test(imported);
+        expect(dependsOnModules, `${file} must not import "${imported}"`).toBe(false);
+      }
+    }
+  });
+
   it("does not install out-of-scope payment, video, or social-publishing SDKs (ADR-0004)", () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
       dependencies?: Record<string, string>;

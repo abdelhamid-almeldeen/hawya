@@ -1,5 +1,5 @@
 import { ALLOWED_UPLOAD_CONTENT_TYPES, uuidSchema } from "@hawya/shared";
-import { ValidationError } from "../../domain/errors";
+import { ValidationError } from "@/server/domain/errors";
 
 const SAFE_SEGMENT = /[^a-zA-Z0-9._-]+/g;
 const MAX_SIGNED_URL_EXPIRY_SECONDS = 3600;

@@ -1,10 +1,7 @@
 import "server-only";
 import type { WorkspaceRole } from "@hawya/shared";
-import type { UpdateWorkspaceInput, Workspace } from "../../../../modules/workspaces/schemas";
-import type {
-  WorkspaceMembership,
-  WorkspaceRepository,
-} from "../../../../modules/workspaces/services";
+import type { WorkspaceRepository } from "@/server/application/ports";
+import type { UpdateWorkspaceData, Workspace, WorkspaceMembership } from "@/server/domain/entities";
 import { createSupabaseServerClient } from "../supabase";
 import { throwMappedSupabaseError } from "../errors";
 
@@ -127,7 +124,7 @@ export class SupabaseWorkspaceRepository implements WorkspaceRepository {
     return data?.role ?? null;
   }
 
-  async update(id: string, patch: UpdateWorkspaceInput): Promise<Workspace> {
+  async update(id: string, patch: UpdateWorkspaceData): Promise<Workspace> {
     const supabase = await createSupabaseServerClient();
     const updateFields: Record<string, unknown> = {};
     if (patch.name !== undefined) updateFields.name = patch.name;

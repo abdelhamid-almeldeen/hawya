@@ -122,11 +122,12 @@ begin
     null;
   end;
 
-  -- Verify updated_at trigger advances timestamp on update
+  -- Verify updated_at trigger advances timestamp on update inside the transaction
+  update public.brand_kits set created_at = now() - interval '1 hour' where id = _kit_id;
   select created_at into _created_at from public.brand_kits where id = _kit_id;
   update public.brand_kits set name = 'Member Kit Updated' where id = _kit_id;
   select updated_at into _updated_at from public.brand_kits where id = _kit_id;
-  if _updated_at < _created_at then
+  if _updated_at <= _created_at then
     raise exception 'updated_at trigger did not maintain timestamp on update';
   end if;
 

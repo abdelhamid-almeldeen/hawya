@@ -1,6 +1,6 @@
 import { ErrorCodes } from "@hawya/shared";
-import type { ProviderErrorCategory } from "../../domain/provider/types";
-import { AppError } from "../../../lib/errors/app-error";
+import type { ProviderErrorCategory } from "@/server/domain/provider/types";
+import { AppError } from "@/lib/errors/app-error";
 
 /**
  * Maps provider-specific error categories onto the public error vocabulary.

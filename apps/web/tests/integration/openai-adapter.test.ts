@@ -141,5 +141,33 @@ describe("OpenAiProviderAdapter", () => {
       expect((err as ProviderError).category).toBe("timeout");
     }
     expect(callsTimeout).toBe(1);
+
+    // 400 invalid_request must NOT leak raw vendor payload message
+    const fetchInvalid = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "invalid_size",
+              message: "Vendor secret internal parameter detail xyz-999",
+            },
+          }),
+          { status: 400 },
+        ),
+    );
+    const adapterInvalid = new OpenAiProviderAdapter({
+      secrets,
+      fetchFn: fetchInvalid,
+      maxRetries: 0,
+      retryDelayMs: 0,
+    });
+    try {
+      await adapterInvalid.generateImage({ prompt: "bad size", width: 1080, height: 1080 }, ref);
+      expect.unreachable("Should have thrown invalid_request");
+    } catch (err) {
+      expect(err).toBeInstanceOf(ProviderError);
+      expect((err as ProviderError).category).toBe("invalid_request");
+      expect((err as ProviderError).message).not.toContain("xyz-999");
+    }
   });
 });

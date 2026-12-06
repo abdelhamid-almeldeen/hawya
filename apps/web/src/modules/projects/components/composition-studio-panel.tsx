@@ -16,6 +16,8 @@ import type { BrandKit } from "@/modules/brands/schemas";
 import { computeDeterministicLayout } from "@/modules/composition/layout";
 import type { CompositionLayer } from "@/modules/composition/schemas";
 
+const PREVIEW_MAX_WIDTH = 448;
+
 export function CompositionStudioPanel({
   brandKit,
   imageAssets,
@@ -46,6 +48,7 @@ export function CompositionStudioPanel({
   onSaveVersion: () => void;
 }) {
   const canvasDims = ASPECT_RATIO_DIMENSIONS[aspectRatio];
+  const previewScale = PREVIEW_MAX_WIDTH / canvasDims.width;
 
   const allRenderLayers = useMemo<CompositionLayer[]>(() => {
     const hasBg = layers.some((l) => l.type === "background");
@@ -80,7 +83,7 @@ export function CompositionStudioPanel({
         position: { x: 0.06, y: 0.12 },
         size: { width: 0.88, height: 0.1 },
         zIndex: 2,
-        style: { color: brandKit?.primaryColor ?? "#111827", fontSize: "40" },
+        style: { color: brandKit?.primaryColor ?? "#111827", fontSize: "48" },
       },
       logo: {
         content: "",
@@ -105,7 +108,7 @@ export function CompositionStudioPanel({
         position: { x: 0.06, y: 0.92 },
         size: { width: 0.88, height: 0.05 },
         zIndex: 5,
-        style: { color: "#4B5563", fontSize: "18" },
+        style: { color: "#4B5563", fontSize: "20" },
       },
     };
     const preset = defaults[type];
@@ -128,6 +131,20 @@ export function CompositionStudioPanel({
     onLayersChange((prev) =>
       prev.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer)),
     );
+  }
+
+  function updateLayerStyle(
+    id: string,
+    currentStyle: Record<string, string> | null,
+    key: string,
+    value: string,
+  ) {
+    updateLayer(id, {
+      style: {
+        ...(currentStyle ?? {}),
+        [key]: value,
+      },
+    });
   }
 
   const bgAssetUrl = imageAssets.find((a) => a.id === backgroundAssetId)?.signedUrl ?? null;
@@ -192,14 +209,18 @@ export function CompositionStudioPanel({
                 }
 
                 if (layer.type === "call_to_action") {
+                  const ctaPx = Math.max(10, Math.round(box.height * 0.42 * previewScale));
                   return (
                     <div
                       key={layer.id}
-                      className="absolute flex items-center justify-center rounded-md px-2 text-center text-xs font-semibold"
+                      className="absolute flex items-center justify-center rounded-md px-2 text-center font-semibold"
                       style={{
                         ...stylePct,
                         backgroundColor: layer.style?.backgroundColor ?? "#111827",
                         color: layer.style?.color ?? "#FFFFFF",
+                        fontFamily:
+                          layer.style?.fontFamily || brandKit?.headingFont || "sans-serif",
+                        fontSize: `${ctaPx}px`,
                       }}
                     >
                       {layer.content}
@@ -207,14 +228,29 @@ export function CompositionStudioPanel({
                   );
                 }
 
+                const rawSize = Number(layer.style?.fontSize);
+                const defaultPx =
+                  layer.type === "disclaimer" ? box.height * 0.45 : box.height * 0.52;
+                const exportFontPx =
+                  Number.isFinite(rawSize) && rawSize > 0
+                    ? Math.min(rawSize, box.height)
+                    : defaultPx;
+                const scaledFontPx = Math.max(9, Math.round(exportFontPx * previewScale));
+                const defaultFamily =
+                  layer.type === "disclaimer"
+                    ? (brandKit?.bodyFont ?? "sans-serif")
+                    : (brandKit?.headingFont ?? "sans-serif");
+
                 return (
                   <div
                     key={layer.id}
-                    className="absolute flex items-center overflow-hidden font-semibold"
+                    className="absolute flex items-center overflow-hidden"
                     style={{
                       ...stylePct,
                       color: layer.style?.color ?? "#111827",
-                      fontSize: layer.type === "disclaimer" ? "11px" : "16px",
+                      fontFamily: layer.style?.fontFamily || defaultFamily,
+                      fontSize: `${scaledFontPx}px`,
+                      fontWeight: layer.type === "disclaimer" ? 400 : 700,
                     }}
                   >
                     {layer.content}
@@ -235,8 +271,8 @@ export function CompositionStudioPanel({
         <CardHeader>
           <CardTitle>Layers & canvas controls</CardTitle>
           <CardDescription>
-            Adjust aspect ratio, background asset, and editable overlay layers without regenerating
-            the background.
+            Adjust aspect ratio, background asset, copy, colors, and layout without regenerating the
+            background.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -298,7 +334,7 @@ export function CompositionStudioPanel({
             </div>
           ) : null}
 
-          <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
+          <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
             {layers.map((layer) => (
               <div key={layer.id} className="space-y-2 rounded-md border border-neutral-200 p-3">
                 <div className="flex items-center justify-between">
@@ -339,6 +375,93 @@ export function CompositionStudioPanel({
                     onChange={(e) => updateLayer(layer.id, { content: e.target.value })}
                   />
                 )}
+
+                {layer.type !== "logo" && layer.type !== "background" ? (
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <label className="flex flex-col gap-1">
+                      <span>Text color</span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          aria-label={`${layer.type} text color`}
+                          disabled={!canEdit}
+                          value={
+                            /^#[0-9a-fA-F]{6}$/.test(layer.style?.color ?? "")
+                              ? layer.style?.color
+                              : "#111827"
+                          }
+                          onChange={(e) =>
+                            updateLayerStyle(layer.id, layer.style, "color", e.target.value)
+                          }
+                          className="h-8 w-8 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                        />
+                        <Input
+                          aria-label={`${layer.type} text hex`}
+                          disabled={!canEdit}
+                          value={layer.style?.color ?? "#111827"}
+                          onChange={(e) =>
+                            updateLayerStyle(layer.id, layer.style, "color", e.target.value)
+                          }
+                        />
+                      </div>
+                    </label>
+
+                    {layer.type === "call_to_action" ? (
+                      <label className="flex flex-col gap-1">
+                        <span>CTA background</span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            aria-label="CTA background color"
+                            disabled={!canEdit}
+                            value={
+                              /^#[0-9a-fA-F]{6}$/.test(layer.style?.backgroundColor ?? "")
+                                ? layer.style?.backgroundColor
+                                : "#111827"
+                            }
+                            onChange={(e) =>
+                              updateLayerStyle(
+                                layer.id,
+                                layer.style,
+                                "backgroundColor",
+                                e.target.value,
+                              )
+                            }
+                            className="h-8 w-8 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                          />
+                          <Input
+                            aria-label="CTA background hex"
+                            disabled={!canEdit}
+                            value={layer.style?.backgroundColor ?? "#111827"}
+                            onChange={(e) =>
+                              updateLayerStyle(
+                                layer.id,
+                                layer.style,
+                                "backgroundColor",
+                                e.target.value,
+                              )
+                            }
+                          />
+                        </div>
+                      </label>
+                    ) : (
+                      <label className="flex flex-col gap-1">
+                        <span>Font size (px)</span>
+                        <Input
+                          type="number"
+                          min="12"
+                          max="200"
+                          aria-label={`${layer.type} font size`}
+                          disabled={!canEdit}
+                          value={layer.style?.fontSize ?? "48"}
+                          onChange={(e) =>
+                            updateLayerStyle(layer.id, layer.style, "fontSize", e.target.value)
+                          }
+                        />
+                      </label>
+                    )}
+                  </div>
+                ) : null}
 
                 <div className="grid grid-cols-5 gap-2 text-xs">
                   <label className="flex flex-col gap-1">

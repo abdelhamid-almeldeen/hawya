@@ -1,6 +1,11 @@
 import sharp, { type OverlayOptions } from "sharp";
-import type { FontFaceAsset, RenderInput, RenderOutput, RenderPort } from "../../application/ports";
-import type { CompositionLayer } from "../../domain/composition";
+import type {
+  FontFaceAsset,
+  RenderInput,
+  RenderOutput,
+  RenderPort,
+} from "@/server/application/ports";
+import type { CompositionLayer } from "@/server/domain/composition";
 
 function escapeXml(value: string): string {
   return value

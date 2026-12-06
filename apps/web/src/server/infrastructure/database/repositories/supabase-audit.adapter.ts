@@ -1,6 +1,6 @@
 import "server-only";
-import type { AuditPort, LoggerPort } from "../../../application/ports";
-import type { AuditEvent } from "../../../jobs/types";
+import type { AuditPort, LoggerPort } from "@/server/application/ports";
+import type { AuditEvent } from "@/server/jobs/types";
 import { createSupabaseServerClient } from "../supabase";
 
 /**

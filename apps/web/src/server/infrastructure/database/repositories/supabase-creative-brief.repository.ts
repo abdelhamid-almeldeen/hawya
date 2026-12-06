@@ -1,11 +1,11 @@
 import "server-only";
 import type { AspectRatio, Platform } from "@hawya/shared";
+import type { CreativeBriefRepository } from "@/server/application/ports";
 import type {
-  CreateBriefInput,
+  CreateCreativeBriefData,
   CreativeBrief,
-  UpdateBriefInput,
-} from "../../../../modules/creative-briefs/schemas";
-import type { CreativeBriefRepository } from "../../../../modules/creative-briefs/services";
+  UpdateCreativeBriefData,
+} from "@/server/domain/entities";
 import { createSupabaseServerClient } from "../supabase";
 import { throwMappedSupabaseError } from "../errors";
 
@@ -51,7 +51,7 @@ function toBrief(row: CreativeBriefRow): CreativeBrief {
 
 export class SupabaseCreativeBriefRepository implements CreativeBriefRepository {
   async create(
-    input: { workspaceId: string; createdBy: string | null } & CreateBriefInput,
+    input: { workspaceId: string; createdBy: string | null } & CreateCreativeBriefData,
   ): Promise<CreativeBrief> {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
@@ -103,7 +103,7 @@ export class SupabaseCreativeBriefRepository implements CreativeBriefRepository 
     return (data ?? []).map(toBrief);
   }
 
-  async update(id: string, input: UpdateBriefInput): Promise<CreativeBrief> {
+  async update(id: string, input: UpdateCreativeBriefData): Promise<CreativeBrief> {
     const supabase = await createSupabaseServerClient();
     const patch: Record<string, unknown> = {};
     if (input.title !== undefined) patch.title = input.title;

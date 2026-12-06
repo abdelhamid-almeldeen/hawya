@@ -6,7 +6,7 @@ import type {
   NormalizedTextRequest,
   ProviderPort,
   ProviderResult,
-} from "../../application/ports";
+} from "@/server/application/ports";
 
 // Valid 1x1 neutral-tinted PNG (68 bytes) so local in-memory generations produce real readable image assets.
 const DETERMINISTIC_1X1_PNG = Uint8Array.from(
@@ -56,6 +56,17 @@ export class InMemoryProviderAdapter implements ProviderPort {
   }
 
   async generateText(request: NormalizedTextRequest): Promise<ProviderResult> {
-    return { assetIds: [] as Uuid[], text: `echo:${request.prompt}` };
+    return {
+      providerRequestId: `mem_txt_${request.prompt.length}`,
+      assetIds: [] as Uuid[],
+      text: `echo:${request.prompt}`,
+    };
+  }
+
+  async reconcileGeneration(providerRequestId: string) {
+    return {
+      status: "unknown" as const,
+      providerRequestId,
+    };
   }
 }

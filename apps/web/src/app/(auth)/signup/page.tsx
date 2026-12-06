@@ -6,9 +6,9 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "../../../components/ui/card";
-import { ROUTES } from "../../../lib/constants/routes";
-import { SignUpForm } from "../../../modules/auth/components/sign-up-form";
+} from "@/components/ui/card";
+import { ROUTES } from "@/lib/constants/routes";
+import { SignUpForm } from "@/modules/auth/components/sign-up-form";
 
 export const dynamic = "force-dynamic";
 

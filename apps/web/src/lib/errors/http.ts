@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { ERROR_HTTP_STATUS, ErrorCodes } from "@hawya/shared";
-import { DomainError } from "../../server/domain/errors";
+import { DomainError } from "@/server/domain/errors";
 import { AppError } from "./app-error";
 
 /**

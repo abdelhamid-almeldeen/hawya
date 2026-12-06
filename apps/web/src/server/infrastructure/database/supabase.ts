@@ -1,7 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { getEnv } from "../../config/env";
+import { getEnv } from "@/server/config/env";
 
 /**
  * Supabase server client (scoped to the current user via cookies).

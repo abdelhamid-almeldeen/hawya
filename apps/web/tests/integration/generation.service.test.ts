@@ -379,4 +379,76 @@ describe("GenerationWorker and GenerationModuleService", () => {
     const retriedDone = await generations.findById(retried.id);
     expect(retriedDone?.status).toBe("succeeded");
   });
+
+  it("queries port.reconcileGeneration with providerRequestId and updates resolved status", async () => {
+    const queue = new InMemoryQueue();
+    const generations = new InMemoryGenerationRepository();
+    const connectionsRepo = new InMemoryProviderConnectionRepository();
+    const connectionsService = new ProviderConnectionService(connectionsRepo);
+    const logger = new RecordingLogger();
+
+    const conn = await connectionsRepo.create({
+      workspaceId: "11111111-1111-4111-8111-111111111111",
+      provider: "openai",
+      label: "OpenAI",
+      secretRef: "dev:secret-ref-1",
+      capabilities: ["image_generation"],
+    });
+
+    const fakePort: ProviderPort = {
+      provider: "openai",
+      supports: (cap) => cap === "image_generation",
+      validateConnection: async () => ({
+        ok: true,
+        capabilities: ["image_generation"],
+        models: [],
+      }),
+      generateImage: async () => {
+        throw new ProviderError("timeout", "Timed out", false, {
+          providerRequestId: "req_ambiguous_777",
+        });
+      },
+      reconcileGeneration: async (providerRequestId, secretRef) => {
+        expect(providerRequestId).toBe("req_ambiguous_777");
+        expect(secretRef).toBe("dev:secret-ref-1");
+        return {
+          status: "failed",
+          providerRequestId,
+          error: { category: "timeout", message: "Confirmed failed at provider" },
+        };
+      },
+    };
+
+    const providers = new Map<ProviderKind, ProviderPort>([["openai", fakePort]]);
+    const worker = new GenerationWorker(
+      providers,
+      generations,
+      { findConnection: (id) => connectionsRepo.findById(id) },
+      { storeGeneratedAsset: async () => ({ id: randomUUID() }) },
+      logger,
+    );
+    queue.register("generation.image_generation", (payload) => worker.processImageJob(payload));
+
+    const inner = new GenerationService(providers, generations, queue, logger);
+    const moduleService = new GenerationModuleService(
+      inner,
+      async (workspaceId, userId) => ({ workspaceId, userId, role: "member" }),
+      { connections: connectionsService, generations },
+    );
+
+    const requested = await moduleService.request("user-1", {
+      workspaceId: "11111111-1111-4111-8111-111111111111",
+      providerConnectionId: conn.id,
+      capability: "image_generation",
+      prompt: "Prompt 1",
+    });
+
+    const before = await generations.findById(requested.id);
+    expect(before?.status).toBe("unknown");
+    expect(before?.providerRequestId).toBe("req_ambiguous_777");
+
+    const reconciled = await moduleService.reconcile("user-1", { generationId: requested.id });
+    expect(reconciled.status).toBe("failed");
+    expect(reconciled.error?.message).toBe("Confirmed failed at provider");
+  });
 });

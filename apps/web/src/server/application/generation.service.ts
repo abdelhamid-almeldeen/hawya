@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Capability, ProviderKind, Uuid } from "@hawya/shared";
-import { AppError } from "../../lib/errors/app-error";
+import { AppError } from "@/lib/errors/app-error";
 import type { GenerationRecord } from "../domain/generation";
 import { canRetry, isAmbiguous } from "../domain/provider/status";
 import type { GenerationRepository, LoggerPort, ProviderPort, QueuePort } from "./ports";
@@ -47,6 +47,11 @@ export class GenerationService {
 
     const correlationId = input.correlationId ?? randomUUID();
     const idempotencyKey = input.idempotencyKey ?? `${input.workspaceId}:${correlationId}`;
+    const jobType = `generation.${input.capability}`;
+
+    if (this.queue.hasHandler && !this.queue.hasHandler(jobType)) {
+      throw AppError.validation(`Capability "${input.capability}" is not enabled for execution`);
+    }
 
     if (this.generations.findByIdempotencyKey) {
       const existing = await this.generations.findByIdempotencyKey(
@@ -73,7 +78,7 @@ export class GenerationService {
 
     await this.queue.enqueue({
       id: randomUUID(),
-      type: `generation.${input.capability}`,
+      type: jobType,
       payload: { generationId: record.id },
       idempotencyKey,
     });
@@ -100,6 +105,7 @@ export class GenerationService {
   async reconcile(input: {
     generationId: Uuid;
     provider: ProviderKind;
+    secretRef?: string;
   }): Promise<GenerationRecord> {
     const record = await this.generations.findById(input.generationId);
     if (!record) throw AppError.notFound("Generation not found");
@@ -116,6 +122,16 @@ export class GenerationService {
       providerRequestId: record.providerRequestId,
       status: record.status,
     });
+
+    if (record.providerRequestId && input.secretRef && port.reconcileGeneration) {
+      const resolved = await port.reconcileGeneration(record.providerRequestId, input.secretRef);
+      if (resolved.status !== record.status || resolved.error !== undefined) {
+        return this.generations.updateStatus(record.id, resolved.status, {
+          providerRequestId: resolved.providerRequestId ?? record.providerRequestId,
+          error: resolved.error ?? record.error,
+        });
+      }
+    }
 
     return record;
   }

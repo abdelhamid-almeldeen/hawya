@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { CapabilitySchema } from "@hawya/shared";
-import { ROUTES } from "../../../lib/constants/routes";
-import { AppError } from "../../../lib/errors/app-error";
-import { toActionError } from "../../../lib/errors/action-error";
-import { requireWorkspaceContext } from "../../../server/auth-context";
-import { createServerContainer, getProviderConnectionRateLimiter } from "../../../server/container";
+import { ROUTES } from "@/lib/constants/routes";
+import { AppError } from "@/lib/errors/app-error";
+import { toActionError } from "@/lib/errors/action-error";
+import { requireWorkspaceContext } from "@/lib/server/auth-context";
+import { createServerContainer, getProviderConnectionRateLimiter } from "@/lib/server/container";
 import { CreateConnectionWithKeyInputSchema } from "../schemas";
 
 export type ProviderActionState = {
@@ -44,12 +44,10 @@ export async function createProviderConnectionAction(
     });
 
     const container = createServerContainer();
-    const created = await container.providerManagement.createWithApiKey({
-      workspaceId: ctx.workspace.id,
-      actorId: ctx.user.id,
-      role: ctx.role,
-      input: parsed,
-    });
+    const created = await container.providerManagement.createWithApiKey(
+      { workspaceId: ctx.workspace.id, actorId: ctx.user.id, role: ctx.role },
+      parsed,
+    );
 
     revalidatePath(ROUTES.providers);
     revalidatePath(ROUTES.dashboard);
@@ -68,12 +66,10 @@ export async function validateProviderConnectionAction(
     const connectionId = z.uuid().parse(formData.get("connectionId"));
 
     const container = createServerContainer();
-    const result = await container.providerManagement.validate({
-      workspaceId: ctx.workspace.id,
-      actorId: ctx.user.id,
-      role: ctx.role,
+    const result = await container.providerManagement.validate(
+      { workspaceId: ctx.workspace.id, actorId: ctx.user.id, role: ctx.role },
       connectionId,
-    });
+    );
 
     if (!result.ok) {
       return { error: result.error, success: null };
@@ -100,13 +96,11 @@ export async function toggleProviderConnectionAction(
       .parse(formData.get("isActive"));
 
     const container = createServerContainer();
-    const updated = await container.providerManagement.setActive({
-      workspaceId: ctx.workspace.id,
-      actorId: ctx.user.id,
-      role: ctx.role,
+    const updated = await container.providerManagement.setActive(
+      { workspaceId: ctx.workspace.id, actorId: ctx.user.id, role: ctx.role },
       connectionId,
       isActive,
-    });
+    );
 
     revalidatePath(ROUTES.providers);
     return {
@@ -127,12 +121,10 @@ export async function disconnectProviderConnectionAction(
     const connectionId = z.uuid().parse(formData.get("connectionId"));
 
     const container = createServerContainer();
-    await container.providerManagement.disconnect({
-      workspaceId: ctx.workspace.id,
-      actorId: ctx.user.id,
-      role: ctx.role,
+    await container.providerManagement.disconnect(
+      { workspaceId: ctx.workspace.id, actorId: ctx.user.id, role: ctx.role },
       connectionId,
-    });
+    );
 
     revalidatePath(ROUTES.providers);
     revalidatePath(ROUTES.dashboard);

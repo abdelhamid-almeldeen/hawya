@@ -1,11 +1,7 @@
 import "server-only";
 import type { ToneOfVoice } from "@hawya/shared";
-import type {
-  BrandKit,
-  CreateBrandKitInput,
-  UpdateBrandKitInput,
-} from "../../../../modules/brands/schemas";
-import type { BrandKitRepository } from "../../../../modules/brands/services";
+import type { BrandKitRepository } from "@/server/application/ports";
+import type { BrandKit, CreateBrandKitData, UpdateBrandKitData } from "@/server/domain/entities";
 import { createSupabaseServerClient } from "../supabase";
 import { throwMappedSupabaseError } from "../errors";
 
@@ -46,7 +42,7 @@ function toBrandKit(row: BrandKitRow): BrandKit {
 }
 
 export class SupabaseBrandKitRepository implements BrandKitRepository {
-  async create(input: { workspaceId: string } & CreateBrandKitInput): Promise<BrandKit> {
+  async create(input: { workspaceId: string } & CreateBrandKitData): Promise<BrandKit> {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
       .from("brand_kits")
@@ -95,7 +91,7 @@ export class SupabaseBrandKitRepository implements BrandKitRepository {
     return (data ?? []).map(toBrandKit);
   }
 
-  async update(id: string, input: UpdateBrandKitInput): Promise<BrandKit> {
+  async update(id: string, input: UpdateBrandKitData): Promise<BrandKit> {
     const supabase = await createSupabaseServerClient();
     const patch: Record<string, unknown> = {};
     if (input.name !== undefined) patch.name = input.name;

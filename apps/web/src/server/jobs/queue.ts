@@ -16,6 +16,10 @@ export class InMemoryQueue implements QueuePort {
     this.handlers.set(type, handler);
   }
 
+  hasHandler(type: string): boolean {
+    return this.handlers.has(type);
+  }
+
   async enqueue(job: BackgroundJob): Promise<void> {
     const handler = this.handlers.get(job.type);
     if (!handler) {

@@ -26,6 +26,7 @@ export function GenerationPanel({
   initialGenerations,
   canEdit,
   onUseBackground,
+  onAssetsChanged,
 }: {
   projectId: string;
   aspectRatio: AspectRatio;
@@ -34,6 +35,7 @@ export function GenerationPanel({
   initialGenerations: GenerationRecord[];
   canEdit: boolean;
   onUseBackground: (assetId: string) => void;
+  onAssetsChanged?: () => Promise<void>;
 }) {
   const [generations, setGenerations] = useState<GenerationRecord[]>(initialGenerations);
   const imageConnections = connections.filter(
@@ -42,6 +44,7 @@ export function GenerationPanel({
   const [selectedConnectionId, setSelectedConnectionId] = useState(imageConnections[0]?.id ?? "");
   const [prompt, setPrompt] = useState(initialPrompt);
   const [generating, setGenerating] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,6 +55,9 @@ export function GenerationPanel({
       if (parsed.success) {
         setGenerations(parsed.data.generations);
       }
+    }
+    if (onAssetsChanged) {
+      await onAssetsChanged();
     }
   }
 
@@ -84,11 +90,11 @@ export function GenerationPanel({
         throw new Error(data.error?.message ?? "Generation request failed.");
       }
 
+      await refreshGenerations();
       if (data.generation.status === "succeeded" && data.generation.outputAssetIds[0]) {
         onUseBackground(data.generation.outputAssetIds[0]);
       }
       setMessage(`Generation status: ${data.generation.status}`);
-      await refreshGenerations();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation failed.");
     } finally {
@@ -97,31 +103,44 @@ export function GenerationPanel({
   }
 
   async function handleReconcile(id: string) {
+    setBusyId(id);
     setError(null);
     setMessage(null);
-    const res = await fetch(`/api/generations/${id}/reconcile`, { method: "POST" });
-    const data = GenerationApiResponseSchema.parse(await res.json());
-    if (!res.ok) {
-      setError(data.error?.message ?? "Reconciliation failed.");
-      return;
+    try {
+      const res = await fetch(`/api/generations/${id}/reconcile`, { method: "POST" });
+      const data = GenerationApiResponseSchema.parse(await res.json());
+      if (!res.ok) {
+        setError(data.error?.message ?? "Reconciliation failed.");
+        return;
+      }
+      setMessage(
+        `Reconciliation surfaced status "${data.generation?.status}" (providerRequestId: ${data.generation?.providerRequestId ?? "none"}).`,
+      );
+      await refreshGenerations();
+    } finally {
+      setBusyId(null);
     }
-    setMessage(
-      `Reconciliation surfaced status "${data.generation?.status}" (providerRequestId: ${data.generation?.providerRequestId ?? "none"}).`,
-    );
-    await refreshGenerations();
   }
 
   async function handleRetry(id: string) {
+    setBusyId(id);
     setError(null);
     setMessage(null);
-    const res = await fetch(`/api/generations/${id}/retry`, { method: "POST" });
-    const data = GenerationApiResponseSchema.parse(await res.json());
-    if (!res.ok) {
-      setError(data.error?.message ?? "Retry failed.");
-      return;
+    try {
+      const res = await fetch(`/api/generations/${id}/retry`, { method: "POST" });
+      const data = GenerationApiResponseSchema.parse(await res.json());
+      if (!res.ok) {
+        setError(data.error?.message ?? "Retry failed.");
+        return;
+      }
+      await refreshGenerations();
+      if (data.generation?.status === "succeeded" && data.generation.outputAssetIds[0]) {
+        onUseBackground(data.generation.outputAssetIds[0]);
+      }
+      setMessage(`Retried generation status: ${data.generation?.status}`);
+    } finally {
+      setBusyId(null);
     }
-    setMessage(`Retried generation status: ${data.generation?.status}`);
-    await refreshGenerations();
   }
 
   return (
@@ -198,6 +217,7 @@ export function GenerationPanel({
                 const isAmbiguous = (AMBIGUOUS_GENERATION_STATUSES as readonly string[]).includes(
                   gen.status,
                 );
+                const isBusy = busyId === gen.id;
                 return (
                   <div
                     key={gen.id}
@@ -244,14 +264,20 @@ export function GenerationPanel({
                         <Button
                           size="sm"
                           variant="secondary"
+                          disabled={isBusy}
                           onClick={() => handleReconcile(gen.id)}
                         >
-                          Reconcile
+                          {isBusy ? "Reconciling…" : "Reconcile"}
                         </Button>
                       ) : null}
                       {gen.status === "failed" && canEdit ? (
-                        <Button size="sm" variant="outline" onClick={() => handleRetry(gen.id)}>
-                          Retry
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isBusy}
+                          onClick={() => handleRetry(gen.id)}
+                        >
+                          {isBusy ? "Retrying…" : "Retry"}
                         </Button>
                       ) : null}
                     </div>

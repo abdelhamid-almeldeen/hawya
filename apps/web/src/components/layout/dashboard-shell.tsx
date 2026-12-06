@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { WorkspaceRole } from "@hawya/shared";
-import { ROUTES } from "../../lib/constants/routes";
-import type { SessionUser } from "../../server/application/ports";
-import { signOutAction } from "../../modules/auth/actions/sign-out";
-import { WorkspaceSwitcher } from "../../modules/workspaces/components/workspace-switcher";
-import type { WorkspaceMembership } from "../../modules/workspaces/services";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ROUTES } from "@/lib/constants/routes";
+import { signOutAction } from "@/modules/auth/actions/sign-out";
+import { WorkspaceSwitcher } from "@/modules/workspaces/components/workspace-switcher";
+import type { WorkspaceMembership } from "@/modules/workspaces/services";
+import type { SessionUser } from "@/server/application/ports";
 
 const NAV_ITEMS = [
   { href: ROUTES.dashboard, label: "Overview" },

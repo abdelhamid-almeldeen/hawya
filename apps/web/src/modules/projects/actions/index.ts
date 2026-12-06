@@ -6,8 +6,8 @@ import { z } from "zod";
 import { ROUTES } from "@/lib/constants/routes";
 import { toActionError } from "@/lib/errors/action-error";
 import { optionalUuid } from "@/lib/utils/form-data";
-import { requireWorkspaceContext } from "@/server/auth-context";
-import { createServerContainer } from "@/server/container";
+import { requireWorkspaceContext } from "@/lib/server/auth-context";
+import { createServerContainer } from "@/lib/server/container";
 import { CreateProjectInputSchema, UpdateProjectStatusInputSchema } from "../schemas";
 
 export type ProjectActionState = {

@@ -1,16 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { WorkspaceRole } from "@hawya/shared";
+import type { BrandKitRepository } from "@/server/application/ports";
 import type { BrandKit, CreateBrandKitInput, UpdateBrandKitInput } from "../schemas/index";
 import { ForbiddenError, NotFoundError } from "@/server/domain/errors";
 import { assertCanCreateContent } from "@/server/security/authorization";
 
-export interface BrandKitRepository {
-  create(input: { workspaceId: string } & CreateBrandKitInput): Promise<BrandKit>;
-  findById(id: string): Promise<BrandKit | null>;
-  listByWorkspace(workspaceId: string): Promise<BrandKit[]>;
-  update(id: string, input: UpdateBrandKitInput): Promise<BrandKit>;
-  delete(id: string): Promise<void>;
-}
+export type { BrandKitRepository };
 
 export class InMemoryBrandKitRepository implements BrandKitRepository {
   private readonly rows = new Map<string, BrandKit>();

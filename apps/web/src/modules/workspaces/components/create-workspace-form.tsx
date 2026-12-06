@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button } from "../../../components/ui/button";
-import { Input } from "../../../components/ui/input";
-import { slugify } from "../../../lib/utils/slug";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { slugify } from "@/lib/utils/slug";
 import { createWorkspaceAction, type WorkspaceActionState } from "../actions";
 
 export function CreateWorkspaceForm() {

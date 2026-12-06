@@ -1,10 +1,7 @@
 import "server-only";
 import type { Capability, ProviderKind } from "@hawya/shared";
-import type {
-  ProviderConnection,
-  RegisterConnectionInput,
-} from "../../../../modules/ai-providers/schemas";
-import type { ProviderConnectionRepository } from "../../../../modules/ai-providers/services";
+import type { ProviderConnectionRepository } from "@/server/application/ports";
+import type { CreateProviderConnectionData, ProviderConnection } from "@/server/domain/entities";
 import { createSupabaseServerClient } from "../supabase";
 import { throwMappedSupabaseError } from "../errors";
 
@@ -38,7 +35,7 @@ function toConnection(row: ProviderConnectionRow): ProviderConnection {
 
 export class SupabaseProviderConnectionRepository implements ProviderConnectionRepository {
   async create(
-    input: { workspaceId: string; createdBy?: string | null } & RegisterConnectionInput,
+    input: { workspaceId: string; createdBy?: string | null } & CreateProviderConnectionData,
   ): Promise<ProviderConnection> {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase

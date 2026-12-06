@@ -8,8 +8,8 @@ import type {
   ProviderPort,
   ProviderResult,
   SecretsPort,
-} from "../../application/ports";
-import { ProviderError, type ProviderErrorCategory } from "../../domain/provider/types";
+} from "@/server/application/ports";
+import { ProviderError, type ProviderErrorCategory } from "@/server/domain/provider/types";
 
 export type OpenAiAdapterOptions = {
   secrets: SecretsPort;
@@ -125,7 +125,7 @@ function classifyHttpError(
   if (status === 400 || status === 422) {
     return {
       category: "invalid_request",
-      message: safeMsg || "Provider rejected request parameters",
+      message: "Provider rejected the generation request parameters",
       retryable: false,
     };
   }
@@ -174,6 +174,18 @@ export class OpenAiProviderAdapter implements ProviderPort {
       }
       return { ok: false, error: "Could not validate provider connection" };
     }
+  }
+
+  async reconcileGeneration(providerRequestId: string, secretRef: string) {
+    const check = await this.validateConnection(secretRef);
+    if (!check.ok) {
+      return {
+        status: "unknown" as const,
+        providerRequestId,
+        error: { category: "auth", message: check.error },
+      };
+    }
+    return { status: "unknown" as const, providerRequestId };
   }
 
   async listModels(secretRef: string): Promise<ModelRef[]> {

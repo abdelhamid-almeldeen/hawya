@@ -2,11 +2,10 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { WorkspaceRole } from "@hawya/shared";
-import { AppError } from "../lib/errors/app-error";
-import { ROUTES } from "../lib/constants/routes";
-import { createAuthService, type SessionUser } from "../modules/auth/services";
-import type { Workspace } from "../modules/workspaces/schemas";
-import type { WorkspaceMembership } from "../modules/workspaces/services";
+import { ROUTES } from "@/lib/constants/routes";
+import { AppError } from "@/lib/errors/app-error";
+import { createAuthService, type SessionUser } from "@/modules/auth/services";
+import type { Workspace, WorkspaceMembership } from "@/server/domain/entities";
 import { createServerContainer } from "./container";
 
 export const ACTIVE_WORKSPACE_COOKIE = "hawya_workspace_id";

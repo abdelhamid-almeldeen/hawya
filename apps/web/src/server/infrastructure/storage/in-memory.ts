@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { StoragePort } from "../../application/ports";
-import { NotFoundError, ValidationError } from "../../domain/errors";
+import type { StoragePort } from "@/server/application/ports";
+import { NotFoundError, ValidationError } from "@/server/domain/errors";
 import {
   assertAllowedStorageContentType,
   assertWorkspaceStoragePath,

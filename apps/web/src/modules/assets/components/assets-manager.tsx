@@ -2,19 +2,34 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { z } from "zod";
 import { AssetKindSchema, type AssetKind } from "@hawya/shared";
-import { Badge } from "../../../components/ui/badge";
-import { Button } from "../../../components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../../../components/ui/card";
-import { EmptyState } from "../../../components/shared/empty-state";
-import type { BrandKit } from "../../brands/schemas";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { BrandKit } from "@/modules/brands/schemas";
+import { AssetMetadataSchema } from "../schemas";
 import type { AssetWithSignedUrl } from "../services";
+
+const AssetWithSignedUrlSchema = AssetMetadataSchema.extend({
+  signedUrl: z.string(),
+});
+
+const AssetsListResponseSchema = z.object({
+  assets: z.array(AssetWithSignedUrlSchema),
+});
+
+const PresignUploadResponseSchema = z.object({
+  assetId: z.uuid().optional(),
+  storagePath: z.string().optional(),
+  uploadUrl: z.string().optional(),
+  error: z.object({ message: z.string().optional() }).optional(),
+});
+
+const ApiErrorResponseSchema = z.object({
+  error: z.object({ message: z.string().optional() }).optional(),
+});
 
 export function AssetsManager({
   initialAssets,
@@ -32,6 +47,7 @@ export function AssetsManager({
   const [brandKitId, setBrandKitId] = useState<string>("");
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -41,8 +57,10 @@ export function AssetsManager({
   async function refreshAssets() {
     const res = await fetch("/api/assets");
     if (res.ok) {
-      const data = (await res.json()) as { assets: AssetWithSignedUrl[] };
-      setAssets(data.assets);
+      const parsed = AssetsListResponseSchema.safeParse(await res.json());
+      if (parsed.success) {
+        setAssets(parsed.data.assets);
+      }
     }
     router.refresh();
   }
@@ -72,12 +90,7 @@ export function AssetsManager({
         }),
       });
 
-      const presignData = (await presignRes.json()) as {
-        assetId?: string;
-        storagePath?: string;
-        uploadUrl?: string;
-        error?: { message?: string };
-      };
+      const presignData = PresignUploadResponseSchema.parse(await presignRes.json());
 
       if (
         !presignRes.ok ||
@@ -112,10 +125,7 @@ export function AssetsManager({
         }),
       });
 
-      const finalizeData = (await finalizeRes.json()) as {
-        error?: { message?: string };
-      };
-
+      const finalizeData = ApiErrorResponseSchema.parse(await finalizeRes.json());
       if (!finalizeRes.ok) {
         throw new Error(finalizeData.error?.message ?? "Failed to finalize asset metadata.");
       }
@@ -131,16 +141,21 @@ export function AssetsManager({
   }
 
   async function handleDelete(id: string) {
+    setDeletingId(id);
     setError(null);
     setSuccess(null);
-    const res = await fetch(`/api/assets/${id}`, { method: "DELETE" });
-    if (!res.ok) {
-      const data = (await res.json()) as { error?: { message?: string } };
-      setError(data.error?.message ?? "Failed to delete asset.");
-      return;
+    try {
+      const res = await fetch(`/api/assets/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = ApiErrorResponseSchema.parse(await res.json());
+        setError(data.error?.message ?? "Failed to delete asset.");
+        return;
+      }
+      setSuccess("Asset deleted.");
+      await refreshAssets();
+    } finally {
+      setDeletingId(null);
     }
-    setSuccess("Asset deleted.");
-    await refreshAssets();
   }
 
   return (
@@ -282,8 +297,13 @@ export function AssetsManager({
                 </CardHeader>
                 {canEdit ? (
                   <CardContent className="pt-0">
-                    <Button size="sm" variant="destructive" onClick={() => handleDelete(asset.id)}>
-                      Delete
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={deletingId === asset.id}
+                      onClick={() => handleDelete(asset.id)}
+                    >
+                      {deletingId === asset.id ? "Deleting…" : "Delete"}
                     </Button>
                   </CardContent>
                 ) : null}

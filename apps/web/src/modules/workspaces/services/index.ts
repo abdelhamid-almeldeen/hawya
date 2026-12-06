@@ -1,25 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { WorkspaceRole } from "@hawya/shared";
-import type { CreateWorkspaceInput, UpdateWorkspaceInput, Workspace } from "../schemas/index";
-import { slugify } from "../../../lib/utils/slug";
-import { ConflictError, ForbiddenError, NotFoundError } from "../../../server/domain/errors";
-import type { WorkspaceAuthorization } from "../../../server/security/authorization";
+import type { WorkspaceRepository } from "@/server/application/ports";
+import type { Workspace, WorkspaceMembership } from "@/server/domain/entities";
+import type { CreateWorkspaceInput, UpdateWorkspaceInput } from "../schemas/index";
+import { slugify } from "@/lib/utils/slug";
+import { ConflictError, ForbiddenError, NotFoundError } from "@/server/domain/errors";
+import type { WorkspaceAuthorization } from "@/server/security/authorization";
 
-export type WorkspaceMembership = {
-  workspace: Workspace;
-  role: WorkspaceRole;
-};
-
-export interface WorkspaceRepository {
-  create(input: { ownerId: string; name: string; slug: string }): Promise<Workspace>;
-  findBySlug(slug: string): Promise<Workspace | null>;
-  findById(id: string): Promise<Workspace | null>;
-  listByOwner(ownerId: string): Promise<Workspace[]>;
-  listByUser(userId: string): Promise<WorkspaceMembership[]>;
-  getMemberRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null>;
-  update(id: string, patch: UpdateWorkspaceInput): Promise<Workspace>;
-  delete(id: string): Promise<void>;
-}
+export type { WorkspaceMembership, WorkspaceRepository };
 
 /** Repository backed by process memory. For tests and local development. */
 export class InMemoryWorkspaceRepository implements WorkspaceRepository {

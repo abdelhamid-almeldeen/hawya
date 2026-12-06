@@ -1,12 +1,34 @@
 import "server-only";
-import {
-  CompositionDocumentSchema,
-  type CompositionDocument,
-  type DesignVersion,
-} from "../../../../modules/composition/schemas";
-import type { DesignVersionRepository } from "../../../../modules/composition/services";
+import { z } from "zod";
+import { AspectRatioSchema, CompositionLayerTypeSchema } from "@hawya/shared";
+import type { DesignVersionRepository } from "@/server/application/ports";
+import type { CompositionDocument } from "@/server/domain/composition";
+import type { DesignVersion } from "@/server/domain/entities";
 import { createSupabaseServerClient } from "../supabase";
 import { throwMappedSupabaseError } from "../errors";
+
+const CompositionDocumentRowSchema = z.object({
+  id: z.uuid(),
+  workspaceId: z.uuid(),
+  projectId: z.uuid(),
+  backgroundAssetId: z.uuid().nullable(),
+  aspectRatio: AspectRatioSchema,
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  layers: z.array(
+    z.object({
+      id: z.uuid(),
+      type: CompositionLayerTypeSchema,
+      content: z.string().max(500),
+      assetId: z.uuid().nullable(),
+      position: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }),
+      size: z.object({ width: z.number().gt(0).max(1), height: z.number().gt(0).max(1) }),
+      zIndex: z.number().int().min(0).max(100),
+      style: z.record(z.string(), z.string()).nullable(),
+    }),
+  ),
+  version: z.number().int().positive(),
+});
 
 type DesignVersionRow = {
   id: string;
@@ -20,7 +42,7 @@ type DesignVersionRow = {
 };
 
 function toDesignVersion(row: DesignVersionRow): DesignVersion {
-  const composition = CompositionDocumentSchema.parse(row.composition);
+  const composition: CompositionDocument = CompositionDocumentRowSchema.parse(row.composition);
   return {
     id: row.id,
     workspaceId: row.workspace_id,

@@ -2,15 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { toActionError } from "../../../lib/errors/action-error";
-import { ROUTES } from "../../../lib/constants/routes";
-import { requireSessionUser, setActiveWorkspaceCookie } from "../../../server/auth-context";
-import { createServerContainer } from "../../../server/container";
+import { ROUTES } from "@/lib/constants/routes";
+import { toActionError } from "@/lib/errors/action-error";
+import { requireSessionUser, setActiveWorkspaceCookie } from "@/lib/server/auth-context";
+import { createServerContainer } from "@/lib/server/container";
 import { CreateWorkspaceInputSchema } from "../schemas";
 
 export type WorkspaceActionState = {
   error: string | null;
   success: string | null;
+};
+
+export type SelectWorkspaceResult = {
+  error: string | null;
 };
 
 export async function createWorkspaceAction(
@@ -44,11 +48,16 @@ export async function createWorkspaceAction(
   }
 }
 
-export async function selectWorkspaceAction(formData: FormData): Promise<void> {
-  const user = await requireSessionUser();
-  const workspaceId = z.uuid().parse(formData.get("workspaceId"));
-  const container = createServerContainer();
-  await container.workspaces.authorize(workspaceId, user.id);
-  await setActiveWorkspaceCookie(workspaceId);
-  revalidatePath(ROUTES.dashboard, "layout");
+export async function selectWorkspaceAction(workspaceId: string): Promise<SelectWorkspaceResult> {
+  try {
+    const user = await requireSessionUser();
+    const parsedId = z.uuid().parse(workspaceId);
+    const container = createServerContainer();
+    await container.workspaces.authorize(parsedId, user.id);
+    await setActiveWorkspaceCookie(parsedId);
+    revalidatePath(ROUTES.dashboard, "layout");
+    return { error: null };
+  } catch (error) {
+    return { error: toActionError(error).message };
+  }
 }

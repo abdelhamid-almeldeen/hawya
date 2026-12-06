@@ -1,15 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { ProviderKind } from "@hawya/shared";
-import { AppError } from "../../../lib/errors/app-error";
-import { GenerationService } from "../../../server/application/generation.service";
-import type { AuditPort, GenerationRepository } from "../../../server/application/ports";
-import type { GenerationRecord } from "../../../server/domain/generation";
-import { ConflictError, ForbiddenError, NotFoundError } from "../../../server/domain/errors";
-import {
-  canCreateContent,
-  type WorkspaceAuthorization,
-} from "../../../server/security/authorization";
-import type { ProviderConnectionService } from "../../ai-providers/services";
+import { AppError } from "@/lib/errors/app-error";
+import { GenerationService } from "@/server/application/generation.service";
+import type { AuditPort, GenerationRepository } from "@/server/application/ports";
+import type { GenerationRecord } from "@/server/domain/generation";
+import { ConflictError, ForbiddenError, NotFoundError } from "@/server/domain/errors";
+import { canCreateContent, type WorkspaceAuthorization } from "@/server/security/authorization";
+import type { ProviderConnectionService } from "@/modules/ai-providers/services";
 
 export type { GenerationRecord, GenerationRepository };
 export { GenerationService };
@@ -107,12 +104,14 @@ export class GenerationModuleService {
     }
 
     let provider = input.provider;
-    if (!provider && record.providerConnectionId && this.options.connections) {
+    let secretRef: string | undefined;
+    if (record.providerConnectionId && this.options.connections) {
       const conn = await this.options.connections.get(
         record.workspaceId,
         record.providerConnectionId,
       );
-      provider = conn.provider;
+      provider = provider ?? conn.provider;
+      secretRef = conn.secretRef;
     }
     if (!provider) {
       throw AppError.validation("Cannot determine provider for reconciliation");
@@ -121,6 +120,7 @@ export class GenerationModuleService {
     const reconciled = await this.inner.reconcile({
       generationId: record.id,
       provider,
+      secretRef,
     });
 
     await this.options.audit?.record({

@@ -1,7 +1,7 @@
 import "server-only";
 import type { ProjectStatus } from "@hawya/shared";
-import type { CreateProjectInput, Project } from "../../../../modules/projects/schemas";
-import type { ProjectRepository } from "../../../../modules/projects/services";
+import type { ProjectRepository } from "@/server/application/ports";
+import type { CreateProjectData, Project } from "@/server/domain/entities";
 import { createSupabaseServerClient } from "../supabase";
 import { throwMappedSupabaseError } from "../errors";
 
@@ -33,7 +33,7 @@ function toProject(row: ProjectRow): Project {
 
 export class SupabaseProjectRepository implements ProjectRepository {
   async create(
-    input: { workspaceId: string; createdBy: string | null } & CreateProjectInput,
+    input: { workspaceId: string; createdBy: string | null } & CreateProjectData,
   ): Promise<Project> {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase

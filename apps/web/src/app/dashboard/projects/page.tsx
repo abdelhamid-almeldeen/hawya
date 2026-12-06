@@ -1,11 +1,8 @@
-import Link from "next/link";
-import { Button } from "../../../components/ui/button";
-import { EmptyState } from "../../../components/shared/empty-state";
-import { ROUTES } from "../../../lib/constants/routes";
-import { ProjectsManager } from "../../../modules/projects/components/projects-manager";
-import { loadActiveWorkspaceContext, requirePageSession } from "../../../server/auth-context";
-import { createServerContainer } from "../../../server/container";
-import { canCreateContent } from "../../../server/security/authorization";
+import { NoWorkspaceState } from "@/components/shared/no-workspace-state";
+import { loadActiveWorkspaceContext, requirePageSession } from "@/lib/server/auth-context";
+import { createServerContainer } from "@/lib/server/container";
+import { ProjectsManager } from "@/modules/projects/components/projects-manager";
+import { canCreateContent } from "@/server/security/authorization";
 
 export const dynamic = "force-dynamic";
 
@@ -14,19 +11,7 @@ export default async function ProjectsPage() {
   const ctx = await loadActiveWorkspaceContext(user);
 
   if (!ctx.workspace || !ctx.role) {
-    return (
-      <div className="mx-auto max-w-2xl">
-        <EmptyState
-          title="No active workspace"
-          description="Create a workspace first before creating projects."
-          action={
-            <Link href={ROUTES.dashboard}>
-              <Button>Go to overview</Button>
-            </Link>
-          }
-        />
-      </div>
-    );
+    return <NoWorkspaceState description="Create a workspace first before creating projects." />;
   }
 
   const container = createServerContainer();

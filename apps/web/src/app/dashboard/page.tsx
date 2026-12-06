@@ -1,16 +1,10 @@
 import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../../components/ui/card";
-import { Badge } from "../../components/ui/badge";
-import { ROUTES } from "../../lib/constants/routes";
-import { CreateWorkspaceForm } from "../../modules/workspaces/components/create-workspace-form";
-import { loadActiveWorkspaceContext, requirePageSession } from "../../server/auth-context";
-import { createServerContainer } from "../../server/container";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ROUTES } from "@/lib/constants/routes";
+import { loadActiveWorkspaceContext, requirePageSession } from "@/lib/server/auth-context";
+import { createServerContainer } from "@/lib/server/container";
+import { CreateWorkspaceForm } from "@/modules/workspaces/components/create-workspace-form";
 
 export const dynamic = "force-dynamic";
 

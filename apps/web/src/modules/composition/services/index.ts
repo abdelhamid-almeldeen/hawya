@@ -1,24 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { ASPECT_RATIO_DIMENSIONS, type WorkspaceRole } from "@hawya/shared";
 import { CompositionService } from "@/server/application/composition.service";
+import type { DesignVersionRepository } from "@/server/application/ports";
 import { ForbiddenError, NotFoundError } from "@/server/domain/errors";
 import { assertCanCreateContent } from "@/server/security/authorization";
 import type { CompositionDocument, DesignVersion, SaveDesignVersionInput } from "../schemas/index";
 
 export { CompositionService };
-export type { ComputedBox } from "../../../server/application/composition.service";
-
-export interface DesignVersionRepository {
-  createNextVersion(input: {
-    workspaceId: string;
-    projectId: string;
-    backgroundAssetId: string | null;
-    composition: CompositionDocument;
-    createdBy: string | null;
-  }): Promise<DesignVersion>;
-  findById(id: string): Promise<DesignVersion | null>;
-  listByProject(workspaceId: string, projectId: string): Promise<DesignVersion[]>;
-}
+export type { DesignVersionRepository };
+export type { ComputedBox } from "@/server/application/composition.service";
 
 export class InMemoryDesignVersionRepository implements DesignVersionRepository {
   private readonly rows = new Map<string, DesignVersion>();

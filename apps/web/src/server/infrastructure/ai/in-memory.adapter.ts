@@ -8,6 +8,14 @@ import type {
   ProviderResult,
 } from "../../application/ports";
 
+// Valid 1x1 neutral-tinted PNG (68 bytes) so local in-memory generations produce real readable image assets.
+const DETERMINISTIC_1X1_PNG = Uint8Array.from(
+  Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+);
+
 /**
  * Deterministic in-memory adapter.
  *
@@ -36,6 +44,13 @@ export class InMemoryProviderAdapter implements ProviderPort {
     return {
       providerRequestId: `mem_img_${request.seed ?? 0}`,
       assetIds: [] as Uuid[],
+      generatedImages: [
+        {
+          bytes: new Uint8Array(DETERMINISTIC_1X1_PNG),
+          contentType: "image/png",
+          fileName: "generated.png",
+        },
+      ],
       metadata: { echo: request.prompt },
     };
   }

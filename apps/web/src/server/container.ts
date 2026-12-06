@@ -1,6 +1,7 @@
 import "server-only";
 import { ProviderRegistry } from "./infrastructure/ai/registry";
 import { InMemoryProviderAdapter } from "./infrastructure/ai/in-memory.adapter";
+import { OpenAiProviderAdapter } from "./infrastructure/ai/openai.adapter";
 import { InMemoryStorageAdapter } from "./infrastructure/storage/in-memory";
 import { SupabaseStorageAdapter } from "./infrastructure/storage/supabase";
 import { InMemoryGenerationRepository } from "./infrastructure/database/in-memory-generation.repository";
@@ -17,7 +18,7 @@ import { InMemoryQueue } from "./jobs/queue";
 import { logger } from "./observability/logger";
 import { LoggerAuditAdapter } from "./security/audit";
 import { InMemoryRateLimiter } from "./security/rate-limit";
-import { DevSecretsAdapter } from "./security/secrets";
+import { createSecretsPort } from "./security/secrets";
 import { hasSupabaseConfig } from "./config/env";
 import type { AuditPort, GenerationRepository, SecretsPort, StoragePort } from "./application/ports";
 import {
@@ -123,6 +124,29 @@ export type ServerContainer = {
   queue: InMemoryQueue;
 };
 
+class LazySecretsPort implements SecretsPort {
+  private instance: SecretsPort | null = null;
+
+  private resolve(): SecretsPort {
+    if (!this.instance) {
+      this.instance = createSecretsPort();
+    }
+    return this.instance;
+  }
+
+  encrypt(plaintext: string): Promise<{ ref: string }> {
+    return this.resolve().encrypt(plaintext);
+  }
+
+  decrypt(ref: string): Promise<string> {
+    return this.resolve().decrypt(ref);
+  }
+
+  delete(ref: string): Promise<void> {
+    return this.resolve().delete(ref);
+  }
+}
+
 export function createServerContainer(): ServerContainer {
   const useSupabase = hasSupabaseConfig();
   const devStores = useSupabase ? null : getDevStores();
@@ -158,9 +182,10 @@ export function createServerContainer(): ServerContainer {
   const audit: AuditPort = useSupabase
     ? new SupabaseAuditAdapter(logger)
     : new LoggerAuditAdapter(logger);
-  const secrets: SecretsPort = new DevSecretsAdapter();
+  const secrets: SecretsPort = new LazySecretsPort();
 
   const registry = new ProviderRegistry();
+  registry.register(new OpenAiProviderAdapter({ secrets }));
   registry.register(
     new InMemoryProviderAdapter({
       provider: "other",

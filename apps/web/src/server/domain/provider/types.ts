@@ -35,9 +35,16 @@ export type NormalizedTextRequest = {
   temperature?: number;
 };
 
+export type GeneratedImagePayload = {
+  bytes: Uint8Array;
+  contentType: string;
+  fileName?: string;
+};
+
 export type ProviderResult = {
   providerRequestId?: string;
   assetIds: Uuid[];
+  generatedImages?: GeneratedImagePayload[];
   text?: string;
   usage?: { inputTokens?: number; outputTokens?: number };
   metadata?: Record<string, unknown>;

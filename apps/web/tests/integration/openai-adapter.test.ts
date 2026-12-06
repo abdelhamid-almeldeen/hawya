@@ -25,10 +25,14 @@ describe("OpenAiProviderAdapter", () => {
       expect(valid.models.length).toBeGreaterThan(0);
     }
 
-    const badFetch = vi.fn(async () =>
-      new Response(JSON.stringify({ error: { message: "Incorrect API key sk-secret-do-not-leak-999" } }), {
-        status: 401,
-      }),
+    const badFetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ error: { message: "Incorrect API key sk-secret-do-not-leak-999" } }),
+          {
+            status: 401,
+          },
+        ),
     );
     const failingAdapter = new OpenAiProviderAdapter({ secrets, fetchFn: badFetch });
     const invalid = await failingAdapter.validateConnection(ref);
@@ -89,9 +93,10 @@ describe("OpenAiProviderAdapter", () => {
       maxRetries: 1,
       retryDelayMs: 0,
     });
-    await expect(
-      adapter429.generateText({ prompt: "hello" }, ref),
-    ).rejects.toMatchObject({ category: "rate_limit", retryable: true });
+    await expect(adapter429.generateText({ prompt: "hello" }, ref)).rejects.toMatchObject({
+      category: "rate_limit",
+      retryable: true,
+    });
     expect(calls429).toBe(2);
 
     // 400 safety -> content_policy, never retried

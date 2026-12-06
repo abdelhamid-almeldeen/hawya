@@ -8,10 +8,7 @@ import type {
   ProviderResult,
   SecretsPort,
 } from "../../application/ports";
-import {
-  ProviderError,
-  type ProviderErrorCategory,
-} from "../../domain/provider/types";
+import { ProviderError, type ProviderErrorCategory } from "../../domain/provider/types";
 
 export type OpenAiAdapterOptions = {
   secrets: SecretsPort;
@@ -34,7 +31,10 @@ function redactPossibleKeys(text: string): string {
   return text.replace(/sk-[a-zA-Z0-9_-]{8,}/g, "[redacted-key]");
 }
 
-function classifyHttpError(status: number, bodyText: string): {
+function classifyHttpError(
+  status: number,
+  bodyText: string,
+): {
   category: ProviderErrorCategory;
   message: string;
   retryable: boolean;
@@ -150,9 +150,7 @@ export class OpenAiProviderAdapter implements ProviderPort {
       provider: "openai",
       modelId,
       capabilities:
-        modelId.includes("image") || modelId.includes("dall-e")
-          ? ["image_generation"]
-          : ["text"],
+        modelId.includes("image") || modelId.includes("dall-e") ? ["image_generation"] : ["text"],
     }));
   }
 

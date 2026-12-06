@@ -27,14 +27,28 @@ describe("CompositionService", () => {
   });
 
   it("places a background across the full canvas", () => {
-    const layers = [layer({ id: "bg", type: "background", position: { x: 0, y: 0 }, size: { width: 1, height: 1 } })];
+    const layers = [
+      layer({
+        id: "bg",
+        type: "background",
+        position: { x: 0, y: 0 },
+        size: { width: 1, height: 1 },
+      }),
+    ];
     const layout = service.computeLayout("1:1", layers);
     const box = layout.get("bg");
     expect(box).toEqual({ x: 0, y: 0, width: 1080, height: 1080 });
   });
 
   it("scales the canvas to the target aspect ratio", () => {
-    const layers = [layer({ id: "bg", type: "background", position: { x: 0, y: 0 }, size: { width: 1, height: 1 } })];
+    const layers = [
+      layer({
+        id: "bg",
+        type: "background",
+        position: { x: 0, y: 0 },
+        size: { width: 1, height: 1 },
+      }),
+    ];
     const layout = service.computeLayout("9:16", layers);
     expect(layout.get("bg")).toEqual({ x: 0, y: 0, width: 1080, height: 1920 });
   });

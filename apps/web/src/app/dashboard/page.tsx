@@ -60,7 +60,8 @@ export default async function DashboardPage() {
         <div>
           <h1 className="text-2xl font-semibold text-neutral-900">{workspace.name}</h1>
           <p className="mt-1 text-sm text-neutral-600">
-            Workspace slug: <code className="rounded bg-neutral-100 px-1.5 py-0.5">{workspace.slug}</code>
+            Workspace slug:{" "}
+            <code className="rounded bg-neutral-100 px-1.5 py-0.5">{workspace.slug}</code>
           </p>
         </div>
         <Badge variant="default">Role: {role}</Badge>
@@ -82,7 +83,9 @@ export default async function DashboardPage() {
       <Card>
         <CardHeader>
           <CardTitle>Create another workspace</CardTitle>
-          <CardDescription>Separate each business brand into its own tenant workspace.</CardDescription>
+          <CardDescription>
+            Separate each business brand into its own tenant workspace.
+          </CardDescription>
         </CardHeader>
         <CardContent className="max-w-md">
           <CreateWorkspaceForm />

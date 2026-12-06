@@ -8,7 +8,12 @@ export interface ErrorStateProps {
   className?: string;
 }
 
-export function ErrorState({ title = "Something went wrong", message, retry, className }: ErrorStateProps) {
+export function ErrorState({
+  title = "Something went wrong",
+  message,
+  retry,
+  className,
+}: ErrorStateProps) {
   return (
     <div
       role="alert"

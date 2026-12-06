@@ -1,10 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MAX_CTA_LENGTH, MAX_HEADLINE_LENGTH, type WorkspaceRole } from "@hawya/shared";
-import type {
-  CreateBriefInput,
-  CreativeBrief,
-  UpdateBriefInput,
-} from "../schemas/index";
+import type { CreateBriefInput, CreativeBrief, UpdateBriefInput } from "../schemas/index";
 import { ForbiddenError, NotFoundError, ValidationError } from "../../../server/domain/errors";
 import { canCreateContent } from "../../../server/security/authorization";
 import type { BrandKit } from "../../brands/schemas/index";
@@ -195,8 +191,7 @@ export class CreativeBriefService {
       aspectRatio: input.aspectRatio !== undefined ? input.aspectRatio : existing.aspectRatio,
       language: input.language ?? existing.language,
       headline: input.headline !== undefined ? input.headline : existing.headline,
-      callToAction:
-        input.callToAction !== undefined ? input.callToAction : existing.callToAction,
+      callToAction: input.callToAction !== undefined ? input.callToAction : existing.callToAction,
       visualDirection:
         input.visualDirection !== undefined ? input.visualDirection : existing.visualDirection,
     };

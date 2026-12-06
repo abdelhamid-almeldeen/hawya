@@ -82,15 +82,15 @@ export function BrandKitsManager({
   const [guidelinesLen, setGuidelinesLen] = useState(editing?.guidelines?.length ?? 0);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const [createState, createAction, createPending] = useActionState<
-    BrandKitActionState,
-    FormData
-  >(createBrandKitAction, { error: null, success: null });
+  const [createState, createAction, createPending] = useActionState<BrandKitActionState, FormData>(
+    createBrandKitAction,
+    { error: null, success: null },
+  );
 
-  const [updateState, updateAction, updatePending] = useActionState<
-    BrandKitActionState,
-    FormData
-  >(updateBrandKitAction, { error: null, success: null });
+  const [updateState, updateAction, updatePending] = useActionState<BrandKitActionState, FormData>(
+    updateBrandKitAction,
+    { error: null, success: null },
+  );
 
   const activeState = editing ? updateState : createState;
   const activePending = editing ? updatePending : createPending;

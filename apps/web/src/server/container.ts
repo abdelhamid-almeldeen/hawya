@@ -4,6 +4,7 @@ import { GenerationWorker } from "./application/generation-worker";
 import { ProviderRegistry } from "./infrastructure/ai/registry";
 import { InMemoryProviderAdapter } from "./infrastructure/ai/in-memory.adapter";
 import { OpenAiProviderAdapter } from "./infrastructure/ai/openai.adapter";
+import { SharpRenderAdapter } from "./infrastructure/rendering/sharp-render.adapter";
 import { InMemoryStorageAdapter } from "./infrastructure/storage/in-memory";
 import { SupabaseStorageAdapter } from "./infrastructure/storage/supabase";
 import { InMemoryGenerationRepository } from "./infrastructure/database/in-memory-generation.repository";
@@ -22,7 +23,13 @@ import { LoggerAuditAdapter } from "./security/audit";
 import { InMemoryRateLimiter } from "./security/rate-limit";
 import { createSecretsPort } from "./security/secrets";
 import { hasSupabaseConfig } from "./config/env";
-import type { AuditPort, GenerationRepository, SecretsPort, StoragePort } from "./application/ports";
+import type {
+  AuditPort,
+  GenerationRepository,
+  RenderPort,
+  SecretsPort,
+  StoragePort,
+} from "./application/ports";
 import {
   InMemoryWorkspaceRepository,
   WorkspaceService,
@@ -122,6 +129,7 @@ export type ServerContainer = {
   generations: GenerationModuleService;
   generationsRepo: GenerationRepository;
   storage: StoragePort;
+  renderer: RenderPort;
   secrets: SecretsPort;
   audit: AuditPort;
   registry: ProviderRegistry;
@@ -155,34 +163,20 @@ export function createServerContainer(): ServerContainer {
   const useSupabase = hasSupabaseConfig();
   const devStores = useSupabase ? null : getDevStores();
 
-  const workspaceRepo = useSupabase
-    ? new SupabaseWorkspaceRepository()
-    : devStores!.workspaces;
-  const brandKitRepo = useSupabase
-    ? new SupabaseBrandKitRepository()
-    : devStores!.brandKits;
-  const brandAssetRepo = useSupabase
-    ? new SupabaseBrandAssetRepository()
-    : devStores!.brandAssets;
-  const briefRepo = useSupabase
-    ? new SupabaseCreativeBriefRepository()
-    : devStores!.creativeBriefs;
+  const workspaceRepo = useSupabase ? new SupabaseWorkspaceRepository() : devStores!.workspaces;
+  const brandKitRepo = useSupabase ? new SupabaseBrandKitRepository() : devStores!.brandKits;
+  const brandAssetRepo = useSupabase ? new SupabaseBrandAssetRepository() : devStores!.brandAssets;
+  const briefRepo = useSupabase ? new SupabaseCreativeBriefRepository() : devStores!.creativeBriefs;
   const connectionRepo = useSupabase
     ? new SupabaseProviderConnectionRepository()
     : devStores!.providerConnections;
-  const projectRepo = useSupabase
-    ? new SupabaseProjectRepository()
-    : devStores!.projects;
+  const projectRepo = useSupabase ? new SupabaseProjectRepository() : devStores!.projects;
   const designVersionRepo = useSupabase
     ? new SupabaseDesignVersionRepository()
     : devStores!.designVersions;
-  const generationsRepo = useSupabase
-    ? new SupabaseGenerationRepository()
-    : devStores!.generations;
+  const generationsRepo = useSupabase ? new SupabaseGenerationRepository() : devStores!.generations;
 
-  const storage: StoragePort = useSupabase
-    ? new SupabaseStorageAdapter()
-    : devStores!.storage;
+  const storage: StoragePort = useSupabase ? new SupabaseStorageAdapter() : devStores!.storage;
   const audit: AuditPort = useSupabase
     ? new SupabaseAuditAdapter(logger)
     : new LoggerAuditAdapter(logger);
@@ -211,12 +205,7 @@ export function createServerContainer(): ServerContainer {
   );
   queue.register("generation.image_generation", (payload) => worker.processImageJob(payload));
 
-  const generationService = new GenerationService(
-    registry.asMap(),
-    generationsRepo,
-    queue,
-    logger,
-  );
+  const generationService = new GenerationService(registry.asMap(), generationsRepo, queue, logger);
   const generations = new GenerationModuleService(
     generationService,
     (workspaceId, userId) => workspaces.authorize(workspaceId, userId),
@@ -245,6 +234,7 @@ export function createServerContainer(): ServerContainer {
     generations,
     generationsRepo,
     storage,
+    renderer: new SharpRenderAdapter(),
     secrets,
     audit,
     registry,

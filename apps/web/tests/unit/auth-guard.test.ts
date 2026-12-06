@@ -28,9 +28,7 @@ describe("dashboard auth guard and StubAuthService", () => {
     const response = await proxy(request);
     expect(response.status).toBe(307);
     const location = response.headers.get("location");
-    expect(location).toBe(
-      "http://localhost:3000/login?next=%2Fdashboard%2Fbrands%3Ftab%3Dfonts",
-    );
+    expect(location).toBe("http://localhost:3000/login?next=%2Fdashboard%2Fbrands%3Ftab%3Dfonts");
   });
 
   it("allows dashboard requests carrying a valid dev session cookie", async () => {

@@ -7,7 +7,10 @@ import { createAuthService } from "../services";
 
 export type SignInState = { error: string | null };
 
-export async function signInAction(_previous: SignInState, formData: FormData): Promise<SignInState> {
+export async function signInAction(
+  _previous: SignInState,
+  formData: FormData,
+): Promise<SignInState> {
   const parsed = SignInInputSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),

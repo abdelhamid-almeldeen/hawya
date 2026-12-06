@@ -1,9 +1,4 @@
-import {
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  ValidationError,
-} from "../../domain/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../domain/errors";
 
 type PostgrestLikeError = {
   code?: string;

@@ -70,8 +70,7 @@ export class InMemoryGenerationRepository implements GenerationRepository {
   async listByWorkspace(workspaceId: string, projectId?: string): Promise<GenerationRecord[]> {
     return [...this.rows.values()]
       .filter(
-        (row) =>
-          row.workspaceId === workspaceId && (!projectId || row.projectId === projectId),
+        (row) => row.workspaceId === workspaceId && (!projectId || row.projectId === projectId),
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }

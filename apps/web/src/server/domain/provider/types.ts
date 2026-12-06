@@ -15,8 +15,7 @@ export type ModelRef = {
 };
 
 export type ConnectionValidationResult =
-  | { ok: true; capabilities: Capability[]; models: ModelRef[] }
-  | { ok: false; error: string };
+  { ok: true; capabilities: Capability[]; models: ModelRef[] } | { ok: false; error: string };
 
 export type NormalizedImageRequest = {
   prompt: string;
@@ -51,13 +50,7 @@ export type ProviderResult = {
 };
 
 export type ProviderErrorCategory =
-  | "invalid_request"
-  | "auth"
-  | "rate_limit"
-  | "timeout"
-  | "capacity"
-  | "content_policy"
-  | "unknown";
+  "invalid_request" | "auth" | "rate_limit" | "timeout" | "capacity" | "content_policy" | "unknown";
 
 export class ProviderError extends Error {
   constructor(

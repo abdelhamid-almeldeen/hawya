@@ -3,11 +3,7 @@ import { ASPECT_RATIO_DIMENSIONS, type WorkspaceRole } from "@hawya/shared";
 import { CompositionService } from "../../../server/application/composition.service";
 import { ForbiddenError, NotFoundError } from "../../../server/domain/errors";
 import { canCreateContent } from "../../../server/security/authorization";
-import type {
-  CompositionDocument,
-  DesignVersion,
-  SaveDesignVersionInput,
-} from "../schemas/index";
+import type { CompositionDocument, DesignVersion, SaveDesignVersionInput } from "../schemas/index";
 
 export { CompositionService };
 export type { ComputedBox } from "../../../server/application/composition.service";

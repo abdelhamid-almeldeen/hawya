@@ -48,7 +48,12 @@ export class StructuredLogger {
   }
 
   log(level: LogLevel, message: string, fields: Record<string, unknown> = {}): void {
-    const entry = { level, message, ...this.context, ...(redact(fields) as Record<string, unknown>) };
+    const entry = {
+      level,
+      message,
+      ...this.context,
+      ...(redact(fields) as Record<string, unknown>),
+    };
     const output = process.env.STRUCTURED_LOGGING === "true" ? JSON.stringify(entry) : entry;
     const sink = level === "debug" ? console.log : console[level];
     sink(output);

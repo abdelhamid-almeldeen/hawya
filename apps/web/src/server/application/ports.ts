@@ -1,12 +1,8 @@
 import type { Capability } from "@hawya/shared";
-import type {
-  AuditEvent,
-  BackgroundJob,
-} from "../jobs/types";
-import type {
-  CreateGenerationCommand,
-  GenerationRecord,
-} from "../domain/generation";
+import type { AuditEvent, BackgroundJob } from "../jobs/types";
+import type { CompositionDocument } from "../domain/composition";
+import type { ComputedBox } from "./composition.service";
+import type { CreateGenerationCommand, GenerationRecord } from "../domain/generation";
 import type {
   ConnectionValidationResult,
   ModelRef,
@@ -43,7 +39,11 @@ export interface ProviderPort {
 }
 
 export interface StoragePort {
-  createSignedUploadUrl(path: string, contentType: string, expiresInSeconds: number): Promise<string>;
+  createSignedUploadUrl(
+    path: string,
+    contentType: string,
+    expiresInSeconds: number,
+  ): Promise<string>;
   createSignedReadUrl(path: string, expiresInSeconds: number): Promise<string>;
   putObject(path: string, body: Uint8Array, contentType: string): Promise<void>;
   getObject(path: string): Promise<{ bytes: Uint8Array; contentType: string }>;
@@ -73,9 +73,16 @@ export interface QueuePort {
 
 export interface GenerationRepository {
   create(command: CreateGenerationCommand): Promise<GenerationRecord>;
-  updateStatus(id: string, status: GenerationRecord["status"], patch?: Partial<GenerationRecord>): Promise<GenerationRecord>;
+  updateStatus(
+    id: string,
+    status: GenerationRecord["status"],
+    patch?: Partial<GenerationRecord>,
+  ): Promise<GenerationRecord>;
   findById(id: string): Promise<GenerationRecord | null>;
-  findByIdempotencyKey?(workspaceId: string, idempotencyKey: string): Promise<GenerationRecord | null>;
+  findByIdempotencyKey?(
+    workspaceId: string,
+    idempotencyKey: string,
+  ): Promise<GenerationRecord | null>;
   listByWorkspace?(workspaceId: string, projectId?: string): Promise<GenerationRecord[]>;
 }
 
@@ -95,4 +102,34 @@ export interface AuthPort {
   signIn(input: { email: string; password: string }): Promise<AuthResult>;
   signUp(input: { email: string; password: string; fullName: string }): Promise<AuthResult>;
   signOut(): Promise<void>;
+}
+
+export type RenderFormat = "png" | "jpeg" | "webp";
+
+export type ResolvedRenderAsset = {
+  bytes: Uint8Array;
+  contentType: string;
+};
+
+export type RenderInput = {
+  document: CompositionDocument;
+  boxes: ReadonlyMap<string, ComputedBox>;
+  targetWidth: number;
+  targetHeight: number;
+  format: RenderFormat;
+  assets: ReadonlyMap<string, ResolvedRenderAsset>;
+  backgroundColor?: string;
+  headingFont?: string;
+  bodyFont?: string;
+};
+
+export type RenderOutput = {
+  bytes: Uint8Array;
+  contentType: string;
+  width: number;
+  height: number;
+};
+
+export interface RenderPort {
+  render(input: RenderInput): Promise<RenderOutput>;
 }

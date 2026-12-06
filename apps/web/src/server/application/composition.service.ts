@@ -27,10 +27,20 @@ export class CompositionService {
       if (layer.content.length > 500) {
         issues.push(`Layer ${index} (${layer.type}) content exceeds 500 characters`);
       }
-      if (layer.position.x < 0 || layer.position.x > 1 || layer.position.y < 0 || layer.position.y > 1) {
+      if (
+        layer.position.x < 0 ||
+        layer.position.x > 1 ||
+        layer.position.y < 0 ||
+        layer.position.y > 1
+      ) {
         issues.push(`Layer ${index} (${layer.type}) position must be within [0, 1]`);
       }
-      if (layer.size.width <= 0 || layer.size.width > 1 || layer.size.height <= 0 || layer.size.height > 1) {
+      if (
+        layer.size.width <= 0 ||
+        layer.size.width > 1 ||
+        layer.size.height <= 0 ||
+        layer.size.height > 1
+      ) {
         issues.push(`Layer ${index} (${layer.type}) size must be within (0, 1]`);
       }
       if (layer.zIndex < 0 || layer.zIndex > 100) {
@@ -51,9 +61,7 @@ export class CompositionService {
     const ordered = [...layers].sort((a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id));
 
     const textLayers = ordered.filter((layer) => layer.type === "text");
-    const others = ordered.filter(
-      (layer) => layer.type !== "text" && layer.type !== "background",
-    );
+    const others = ordered.filter((layer) => layer.type !== "text" && layer.type !== "background");
 
     for (const layer of ordered) {
       if (layer.type === "background") {

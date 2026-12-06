@@ -15,11 +15,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const projectId = projectParam ? uuidSchema.parse(projectParam) : undefined;
     const container = createServerContainer();
 
-    const generations = await container.generations.list(
-      ctx.user.id,
-      ctx.workspace.id,
-      projectId,
-    );
+    const generations = await container.generations.list(ctx.user.id, ctx.workspace.id, projectId);
     return NextResponse.json({ generations }, { status: 200 });
   } catch (error) {
     return toErrorResponse(error);

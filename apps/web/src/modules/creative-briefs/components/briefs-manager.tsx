@@ -273,7 +273,10 @@ export function BriefsManager({
 
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
-                    <label htmlFor="brief-headline" className="text-sm font-medium text-neutral-700">
+                    <label
+                      htmlFor="brief-headline"
+                      className="text-sm font-medium text-neutral-700"
+                    >
                       Headline
                     </label>
                     <span className="text-xs text-neutral-500">

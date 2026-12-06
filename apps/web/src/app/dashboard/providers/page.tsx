@@ -41,10 +41,7 @@ export default async function ProvidersPage() {
           masked across the UI.
         </p>
       </div>
-      <ProvidersManager
-        connections={connections}
-        canManage={canManageMembers(ctx.role)}
-      />
+      <ProvidersManager connections={connections} canManage={canManageMembers(ctx.role)} />
     </div>
   );
 }

@@ -79,7 +79,12 @@ export function AssetsManager({
         error?: { message?: string };
       };
 
-      if (!presignRes.ok || !presignData.uploadUrl || !presignData.assetId || !presignData.storagePath) {
+      if (
+        !presignRes.ok ||
+        !presignData.uploadUrl ||
+        !presignData.assetId ||
+        !presignData.storagePath
+      ) {
         throw new Error(presignData.error?.message ?? "Failed to request upload URL.");
       }
 
@@ -208,9 +213,7 @@ export function AssetsManager({
                   {error}
                 </p>
               ) : null}
-              {success ? (
-                <p className="text-sm text-green-700 sm:col-span-3">{success}</p>
-              ) : null}
+              {success ? <p className="text-sm text-green-700 sm:col-span-3">{success}</p> : null}
 
               <div className="sm:col-span-3">
                 <Button type="submit" disabled={uploading}>
@@ -279,11 +282,7 @@ export function AssetsManager({
                 </CardHeader>
                 {canEdit ? (
                   <CardContent className="pt-0">
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => handleDelete(asset.id)}
-                    >
+                    <Button size="sm" variant="destructive" onClick={() => handleDelete(asset.id)}>
                       Delete
                     </Button>
                   </CardContent>

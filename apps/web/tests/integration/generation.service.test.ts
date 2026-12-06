@@ -312,7 +312,11 @@ describe("GenerationWorker and GenerationModuleService", () => {
     const fakePort: ProviderPort = {
       provider: "openai",
       supports: (cap) => cap === "image_generation",
-      validateConnection: async () => ({ ok: true, capabilities: ["image_generation"], models: [] }),
+      validateConnection: async () => ({
+        ok: true,
+        capabilities: ["image_generation"],
+        models: [],
+      }),
       generateImage: async () => {
         if (mode === "timeout") throw new ProviderError("timeout", "Timed out", false);
         if (mode === "content_policy") throw new ProviderError("content_policy", "Blocked", false);

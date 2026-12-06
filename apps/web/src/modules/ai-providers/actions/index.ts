@@ -7,10 +7,7 @@ import { ROUTES } from "../../../lib/constants/routes";
 import { AppError } from "../../../lib/errors/app-error";
 import { toActionError } from "../../../lib/errors/action-error";
 import { requireWorkspaceContext } from "../../../server/auth-context";
-import {
-  createServerContainer,
-  getProviderConnectionRateLimiter,
-} from "../../../server/container";
+import { createServerContainer, getProviderConnectionRateLimiter } from "../../../server/container";
 import { CreateConnectionWithKeyInputSchema } from "../schemas";
 
 export type ProviderActionState = {
@@ -41,7 +38,8 @@ export async function createProviderConnectionAction(
       provider: formData.get("provider"),
       label: formData.get("label"),
       apiKey: formData.get("apiKey"),
-      model: typeof rawModel === "string" && rawModel.trim().length > 0 ? rawModel.trim() : undefined,
+      model:
+        typeof rawModel === "string" && rawModel.trim().length > 0 ? rawModel.trim() : undefined,
       capabilities,
     });
 

@@ -3,12 +3,7 @@ import type { Capability, ProviderKind, Uuid } from "@hawya/shared";
 import { AppError } from "../../lib/errors/app-error";
 import type { GenerationRecord } from "../domain/generation";
 import { canRetry, isAmbiguous } from "../domain/provider/status";
-import type {
-  GenerationRepository,
-  LoggerPort,
-  ProviderPort,
-  QueuePort,
-} from "./ports";
+import type { GenerationRepository, LoggerPort, ProviderPort, QueuePort } from "./ports";
 
 export type RequestGenerationInput = {
   workspaceId: Uuid;
@@ -45,7 +40,9 @@ export class GenerationService {
       throw AppError.notFound(`No adapter registered for provider "${input.provider}"`);
     }
     if (!port.supports(input.capability)) {
-      throw AppError.validation(`Provider "${input.provider}" does not support ${input.capability}`);
+      throw AppError.validation(
+        `Provider "${input.provider}" does not support ${input.capability}`,
+      );
     }
 
     const correlationId = input.correlationId ?? randomUUID();
@@ -100,7 +97,10 @@ export class GenerationService {
    * Deliberately does not retry: the caller must confirm with the provider
    * whether the request completed before re-issuing anything chargeable.
    */
-  async reconcile(input: { generationId: Uuid; provider: ProviderKind }): Promise<GenerationRecord> {
+  async reconcile(input: {
+    generationId: Uuid;
+    provider: ProviderKind;
+  }): Promise<GenerationRecord> {
     const record = await this.generations.findById(input.generationId);
     if (!record) throw AppError.notFound("Generation not found");
 

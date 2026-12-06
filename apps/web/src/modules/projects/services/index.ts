@@ -102,10 +102,10 @@ export class ProjectService {
     const project = await this.get(workspaceId, id);
     const allowed = ALLOWED_TRANSITIONS[project.status] ?? [];
     if (!allowed.includes(status)) {
-      throw new ForbiddenError(
-        `Cannot transition project from ${project.status} to ${status}`,
-        { from: project.status, to: status },
-      );
+      throw new ForbiddenError(`Cannot transition project from ${project.status} to ${status}`, {
+        from: project.status,
+        to: status,
+      });
     }
     return this.repository.updateStatus(id, status);
   }

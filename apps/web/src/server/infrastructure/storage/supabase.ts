@@ -64,9 +64,7 @@ export class SupabaseStorageAdapter implements StoragePort {
   async getObject(path: string): Promise<{ bytes: Uint8Array; contentType: string }> {
     const safePath = assertWorkspaceStoragePath(path);
     const supabase = await this.client();
-    const { data, error } = await supabase.storage
-      .from(BRAND_ASSETS_BUCKET)
-      .download(safePath);
+    const { data, error } = await supabase.storage.from(BRAND_ASSETS_BUCKET).download(safePath);
     if (error) throw error;
     const buffer = await data.arrayBuffer();
     return {

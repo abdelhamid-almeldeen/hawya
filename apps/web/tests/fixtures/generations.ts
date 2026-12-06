@@ -1,8 +1,6 @@
 import type { GenerationRecord } from "../../src/server/domain/generation";
 
-export function makeGenerationRecord(
-  overrides: Partial<GenerationRecord> = {},
-): GenerationRecord {
+export function makeGenerationRecord(overrides: Partial<GenerationRecord> = {}): GenerationRecord {
   const now = new Date().toISOString();
   return {
     id: "11111111-1111-4111-8111-111111111111",

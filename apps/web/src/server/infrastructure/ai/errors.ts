@@ -8,7 +8,10 @@ import { AppError } from "../../../lib/errors/app-error";
  * The mapping is intentionally coarse: clients see a stable code, while the
  * provider's own message is preserved only in redacted server logs.
  */
-const CATEGORY_TO_CODE: Record<ProviderErrorCategory, (typeof ErrorCodes)[keyof typeof ErrorCodes]> = {
+const CATEGORY_TO_CODE: Record<
+  ProviderErrorCategory,
+  (typeof ErrorCodes)[keyof typeof ErrorCodes]
+> = {
   invalid_request: ErrorCodes.Validation,
   auth: ErrorCodes.ProviderError,
   rate_limit: ErrorCodes.RateLimited,
@@ -18,7 +21,11 @@ const CATEGORY_TO_CODE: Record<ProviderErrorCategory, (typeof ErrorCodes)[keyof 
   unknown: ErrorCodes.ProviderUnknown,
 };
 
-export function toAppError(category: ProviderErrorCategory, message: string, cause?: unknown): AppError {
+export function toAppError(
+  category: ProviderErrorCategory,
+  message: string,
+  cause?: unknown,
+): AppError {
   const code = CATEGORY_TO_CODE[category];
   return AppError.withCode(code, message, { cause });
 }

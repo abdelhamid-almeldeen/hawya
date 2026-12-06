@@ -7,10 +7,7 @@ const HARDENING_SQL = readFileSync(
   join(ROOT, "supabase/migrations/20261206000000_v1_hardening.sql"),
   "utf8",
 );
-const VERIFICATION_SQL = readFileSync(
-  join(ROOT, "supabase/tests/rls_verification.sql"),
-  "utf8",
-);
+const VERIFICATION_SQL = readFileSync(join(ROOT, "supabase/tests/rls_verification.sql"), "utf8");
 
 describe("V1 hardening SQL migration contracts", () => {
   it("provisions auth profile and workspace owner bootstrap triggers", () => {

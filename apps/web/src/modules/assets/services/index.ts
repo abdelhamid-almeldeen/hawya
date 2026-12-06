@@ -140,11 +140,7 @@ export class BrandAssetService {
 
     const assetId = randomUUID();
     const storagePath = buildWorkspaceStoragePath(workspaceId, assetId, input.fileName);
-    const uploadUrl = await this.storage.createSignedUploadUrl(
-      storagePath,
-      input.contentType,
-      300,
-    );
+    const uploadUrl = await this.storage.createSignedUploadUrl(storagePath, input.contentType, 300);
 
     return { assetId, storagePath, uploadUrl };
   }

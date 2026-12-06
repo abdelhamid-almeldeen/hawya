@@ -1,11 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import {
-  CapabilitySchema,
-  ProviderKindSchema,
-  type Capability,
-} from "@hawya/shared";
+import { CapabilitySchema, ProviderKindSchema, type Capability } from "@hawya/shared";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -45,10 +41,10 @@ export function ProvidersManager({
     success: string | null;
   }>({ error: null, success: null });
 
-  const [createState, createAction, createPending] = useActionState<
-    ProviderActionState,
-    FormData
-  >(createProviderConnectionAction, { error: null, success: null });
+  const [createState, createAction, createPending] = useActionState<ProviderActionState, FormData>(
+    createProviderConnectionAction,
+    { error: null, success: null },
+  );
 
   async function runRowAction(
     fn: (fd: FormData) => Promise<ProviderActionState>,
@@ -70,8 +66,8 @@ export function ProvidersManager({
           <CardHeader>
             <CardTitle>Register AI provider connection</CardTitle>
             <CardDescription>
-              API keys are encrypted immediately via the server secrets boundary and never stored
-              or logged in plaintext. Choose &ldquo;other&rdquo; for the deterministic local adapter.
+              API keys are encrypted immediately via the server secrets boundary and never stored or
+              logged in plaintext. Choose &ldquo;other&rdquo; for the deterministic local adapter.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -98,12 +94,7 @@ export function ProvidersManager({
                 <label htmlFor="prov-label" className="text-sm font-medium text-neutral-700">
                   Connection label
                 </label>
-                <Input
-                  id="prov-label"
-                  name="label"
-                  required
-                  placeholder="Production OpenAI"
-                />
+                <Input id="prov-label" name="label" required placeholder="Production OpenAI" />
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -124,11 +115,7 @@ export function ProvidersManager({
                 <label htmlFor="prov-model" className="text-sm font-medium text-neutral-700">
                   Default model (optional)
                 </label>
-                <Input
-                  id="prov-model"
-                  name="model"
-                  placeholder="gpt-image-1"
-                />
+                <Input id="prov-model" name="model" placeholder="gpt-image-1" />
               </div>
 
               <fieldset className="sm:col-span-2">

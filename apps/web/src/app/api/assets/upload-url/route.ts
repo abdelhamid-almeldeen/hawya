@@ -14,11 +14,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const ctx = await requireWorkspaceContext();
     const container = createServerContainer();
 
-    const upload = await container.brandAssets.requestUpload(
-      ctx.workspace.id,
-      parsed,
-      ctx.role,
-    );
+    const upload = await container.brandAssets.requestUpload(ctx.workspace.id, parsed, ctx.role);
 
     return NextResponse.json(upload, { status: 200 });
   } catch (error) {

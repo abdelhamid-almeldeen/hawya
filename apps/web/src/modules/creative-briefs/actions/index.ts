@@ -91,12 +91,7 @@ export async function updateBriefAction(
     });
 
     const container = createServerContainer();
-    const brief = await container.creativeBriefs.update(
-      ctx.workspace.id,
-      id,
-      parsed,
-      ctx.role,
-    );
+    const brief = await container.creativeBriefs.update(ctx.workspace.id, id, parsed, ctx.role);
     await container.audit.record({
       workspaceId: ctx.workspace.id,
       actorId: ctx.user.id,

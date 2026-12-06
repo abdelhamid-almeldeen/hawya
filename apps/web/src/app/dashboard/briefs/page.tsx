@@ -44,11 +44,7 @@ export default async function BriefsPage() {
           previews.
         </p>
       </div>
-      <BriefsManager
-        briefs={briefs}
-        brandKits={brandKits}
-        canEdit={canCreateContent(ctx.role)}
-      />
+      <BriefsManager briefs={briefs} brandKits={brandKits} canEdit={canCreateContent(ctx.role)} />
     </div>
   );
 }

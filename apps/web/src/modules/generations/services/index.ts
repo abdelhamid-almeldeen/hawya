@@ -180,11 +180,7 @@ export class GenerationModuleService {
     return retried;
   }
 
-  async list(
-    userId: string,
-    workspaceId: string,
-    projectId?: string,
-  ): Promise<GenerationRecord[]> {
+  async list(userId: string, workspaceId: string, projectId?: string): Promise<GenerationRecord[]> {
     await this.authorize(workspaceId, userId);
     if (!this.options.generations?.listByWorkspace) {
       return [];

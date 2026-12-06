@@ -61,9 +61,7 @@ export async function loadActiveWorkspaceContext(
   const container = createServerContainer();
   const memberships = await container.workspaces.listForUser(user.id);
   const cookieId = await getActiveWorkspaceCookie();
-  const matched = cookieId
-    ? memberships.find((m) => m.workspace.id === cookieId)
-    : undefined;
+  const matched = cookieId ? memberships.find((m) => m.workspace.id === cookieId) : undefined;
   const active = matched ?? memberships[0] ?? null;
 
   return {
@@ -74,9 +72,7 @@ export async function loadActiveWorkspaceContext(
   };
 }
 
-export async function requireWorkspaceContext(
-  explicitWorkspaceId?: string,
-): Promise<{
+export async function requireWorkspaceContext(explicitWorkspaceId?: string): Promise<{
   user: SessionUser;
   workspace: Workspace;
   role: WorkspaceRole;
@@ -102,8 +98,7 @@ export async function requireWorkspaceContext(
 
   const cookieId = await getActiveWorkspaceCookie();
   const active =
-    (cookieId ? memberships.find((m) => m.workspace.id === cookieId) : undefined) ??
-    memberships[0];
+    (cookieId ? memberships.find((m) => m.workspace.id === cookieId) : undefined) ?? memberships[0];
 
   if (!active) {
     throw AppError.validation("Create or select a workspace first");

@@ -1,4 +1,9 @@
-import { ASPECT_RATIO_DIMENSIONS, type AspectRatio, type Capability, type ProviderKind } from "@hawya/shared";
+import {
+  ASPECT_RATIO_DIMENSIONS,
+  type AspectRatio,
+  type Capability,
+  type ProviderKind,
+} from "@hawya/shared";
 import { ProviderError } from "../domain/provider/types";
 import type { GenerationRepository, LoggerPort, ProviderPort } from "./ports";
 
@@ -125,9 +130,7 @@ export class GenerationWorker {
       });
     } catch (error) {
       if (error instanceof ProviderError) {
-        const nextStatus = AMBIGUOUS_PROVIDER_ERRORS.has(error.category)
-          ? "unknown"
-          : "failed";
+        const nextStatus = AMBIGUOUS_PROVIDER_ERRORS.has(error.category) ? "unknown" : "failed";
         await this.generations.updateStatus(record.id, nextStatus, {
           error: { category: error.category, message: error.message },
         });

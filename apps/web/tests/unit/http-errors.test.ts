@@ -13,7 +13,11 @@ import {
 describe("toErrorResponse", () => {
   it("maps DomainError subclasses to their exact HTTP status codes", async () => {
     const cases = [
-      { err: new ValidationError("Bad input", { field: "name" }), status: 400, code: ErrorCodes.Validation },
+      {
+        err: new ValidationError("Bad input", { field: "name" }),
+        status: 400,
+        code: ErrorCodes.Validation,
+      },
       { err: new NotFoundError("Missing item"), status: 404, code: ErrorCodes.NotFound },
       { err: new ForbiddenError("Denied"), status: 403, code: ErrorCodes.Forbidden },
       { err: new ConflictError("Already exists"), status: 409, code: ErrorCodes.Conflict },

@@ -5,15 +5,18 @@ import { Button } from "../../components/ui/button";
 const FEATURES = [
   {
     title: "Persistent brand identity",
-    description: "Logos, colors, typography, and tone of voice — applied consistently to every asset.",
+    description:
+      "Logos, colors, typography, and tone of voice — applied consistently to every asset.",
   },
   {
     title: "Structured creative briefs",
-    description: "Turn a conversation into a precise brief: audience, offer, platform, dimensions, and CTA.",
+    description:
+      "Turn a conversation into a precise brief: audience, offer, platform, dimensions, and CTA.",
   },
   {
     title: "Provider-agnostic generation",
-    description: "Connect your own AI provider keys. Hawya normalizes requests, retries, and history.",
+    description:
+      "Connect your own AI provider keys. Hawya normalizes requests, retries, and history.",
   },
   {
     title: "Deterministic composition",

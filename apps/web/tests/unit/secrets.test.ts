@@ -40,12 +40,20 @@ describe("Secrets boundary", () => {
   });
 
   it("fails fast in production when encryption configuration is missing and blocks DevSecretsAdapter", async () => {
-    process.env = { ...original, NODE_ENV: "production" };
+    process.env = {
+      ...original,
+      NODE_ENV: "production",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role-not-an-encryption-key",
+    };
     delete process.env.SECRET_ENCRYPTION_KEY_ID;
     delete process.env.SECRET_ENCRYPTION_MASTER_KEY;
     resetEnvCache();
 
     expect(() => createSecretsPort()).toThrow(/SECRET_ENCRYPTION_KEY_ID/);
+
+    process.env.SECRET_ENCRYPTION_KEY_ID = "prod-kms-key";
+    resetEnvCache();
+    expect(() => createSecretsPort()).toThrow(/SECRET_ENCRYPTION_MASTER_KEY/);
 
     const dev = new DevSecretsAdapter();
     await expect(dev.encrypt("sk-123")).rejects.toThrow(/must not be used in production/);

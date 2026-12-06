@@ -1,9 +1,16 @@
 import { createHash } from "node:crypto";
-import type { AuthPort, AuthResult, SessionUser } from "../../../server/application/ports";
+import { z } from "zod";
+import type { AuthPort, AuthResult, SessionUser } from "@/server/application/ports";
 
 export type { AuthPort, AuthResult, SessionUser };
 
 export const DEV_SESSION_COOKIE = "hawya_dev_session";
+
+const DevSessionCookieSchema = z.object({
+  id: z.uuid(),
+  email: z.email(),
+  fullName: z.string().nullable().optional(),
+});
 
 export class AuthNotConfiguredError extends Error {
   constructor() {
@@ -29,12 +36,12 @@ async function readDevSessionCookie(): Promise<SessionUser | null> {
     const store = await cookies();
     const raw = store.get(DEV_SESSION_COOKIE)?.value;
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SessionUser>;
-    if (typeof parsed.id === "string" && typeof parsed.email === "string") {
+    const parsed = DevSessionCookieSchema.safeParse(JSON.parse(raw));
+    if (parsed.success) {
       return {
-        id: parsed.id,
-        email: parsed.email,
-        fullName: typeof parsed.fullName === "string" ? parsed.fullName : null,
+        id: parsed.data.id,
+        email: parsed.data.email,
+        fullName: parsed.data.fullName ?? null,
       };
     }
     return null;

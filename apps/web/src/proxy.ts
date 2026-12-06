@@ -1,15 +1,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 
 const DEV_SESSION_COOKIE = "hawya_dev_session";
+const DevSessionSchema = z.object({
+  id: z.uuid(),
+  email: z.email(),
+});
 
 function hasValidDevSessionCookie(request: NextRequest): boolean {
   if (process.env.NODE_ENV === "production") return false;
   const raw = request.cookies.get(DEV_SESSION_COOKIE)?.value;
   if (!raw) return false;
   try {
-    const parsed = JSON.parse(raw) as { id?: unknown; email?: unknown };
-    return typeof parsed.id === "string" && typeof parsed.email === "string";
+    return DevSessionSchema.safeParse(JSON.parse(raw)).success;
   } catch {
     return false;
   }

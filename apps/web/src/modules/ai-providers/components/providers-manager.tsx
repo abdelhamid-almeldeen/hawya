@@ -67,7 +67,7 @@ export function ProvidersManager({
             <CardTitle>Register AI provider connection</CardTitle>
             <CardDescription>
               API keys are encrypted immediately via the server secrets boundary and never stored or
-              logged in plaintext. Choose &ldquo;other&rdquo; for the deterministic local adapter.
+              logged in plaintext.
             </CardDescription>
           </CardHeader>
           <CardContent>

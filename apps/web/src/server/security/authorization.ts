@@ -1,4 +1,5 @@
 import type { WorkspaceRole } from "@hawya/shared";
+import { ForbiddenError } from "../domain/errors";
 
 const ROLE_RANK: Record<WorkspaceRole, number> = {
   viewer: 0,
@@ -27,4 +28,13 @@ export function canManageBilling(role: WorkspaceRole): boolean {
 
 export function canCreateContent(role: WorkspaceRole): boolean {
   return hasAtLeastRole(role, "member");
+}
+
+export function assertCanCreateContent(
+  role: WorkspaceRole | undefined,
+  resourceLabel = "workspace resources",
+): void {
+  if (role && !canCreateContent(role)) {
+    throw new ForbiddenError(`Viewers have read-only access to ${resourceLabel}`);
+  }
 }

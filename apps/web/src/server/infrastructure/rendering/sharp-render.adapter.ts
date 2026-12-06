@@ -1,5 +1,5 @@
 import sharp, { type OverlayOptions } from "sharp";
-import type { RenderInput, RenderOutput, RenderPort } from "../../application/ports";
+import type { FontFaceAsset, RenderInput, RenderOutput, RenderPort } from "../../application/ports";
 import type { CompositionLayer } from "../../domain/composition";
 
 function escapeXml(value: string): string {
@@ -16,17 +16,31 @@ function safeColor(input: string | undefined, fallback: string): string {
   return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(input) ? input : fallback;
 }
 
+function buildFontFaceDefs(fontAssets: FontFaceAsset[] | undefined): string {
+  if (!fontAssets || fontAssets.length === 0) return "";
+  const rules = fontAssets
+    .map((font) => {
+      const b64 = Buffer.from(font.bytes).toString("base64");
+      const family = escapeXml(font.family);
+      return `@font-face { font-family: '${family}'; src: url('data:${font.contentType};base64,${b64}') format('woff2'); }`;
+    })
+    .join(" ");
+  return `<defs><style>${rules}</style></defs>`;
+}
+
 function buildTextOverlaySvg(params: {
   layer: CompositionLayer;
   width: number;
   height: number;
   defaultFont: string;
+  fontAssets?: FontFaceAsset[];
 }): Buffer {
-  const { layer, width, height, defaultFont } = params;
+  const { layer, width, height, defaultFont, fontAssets } = params;
   const w = Math.max(1, Math.round(width));
   const h = Math.max(1, Math.round(height));
   const text = escapeXml(layer.content);
   const fontFamily = escapeXml(layer.style?.fontFamily || defaultFont);
+  const defs = buildFontFaceDefs(fontAssets);
 
   if (layer.type === "call_to_action") {
     const bg = safeColor(layer.style?.backgroundColor, "#111827");
@@ -34,8 +48,9 @@ function buildTextOverlaySvg(params: {
     const fontSize = Math.max(14, Math.min(Math.round(h * 0.42), 48));
     const radius = Math.round(Math.min(w, h) * 0.22);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+      ${defs}
       <rect x="0" y="0" width="${w}" height="${h}" rx="${radius}" ry="${radius}" fill="${bg}" />
-      <text x="${Math.round(w / 2)}" y="${Math.round(h / 2)}" fill="${fg}" font-family="${fontFamily}, sans-serif" font-size="${fontSize}" font-weight="600" text-anchor="middle" dominant-baseline="central">${text}</text>
+      <text x="${Math.round(w / 2)}" y="${Math.round(h / 2)}" fill="${fg}" font-family="'${fontFamily}', sans-serif" font-size="${fontSize}" font-weight="600" text-anchor="middle" dominant-baseline="central">${text}</text>
     </svg>`;
     return Buffer.from(svg, "utf8");
   }
@@ -50,7 +65,8 @@ function buildTextOverlaySvg(params: {
   const weight = layer.type === "disclaimer" ? "400" : "700";
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-    <text x="0" y="${Math.round(h * 0.55)}" fill="${fg}" font-family="${fontFamily}, sans-serif" font-size="${fontSize}" font-weight="${weight}" dominant-baseline="central">${text}</text>
+    ${defs}
+    <text x="0" y="${Math.round(h * 0.55)}" fill="${fg}" font-family="'${fontFamily}', sans-serif" font-size="${fontSize}" font-weight="${weight}" dominant-baseline="central">${text}</text>
   </svg>`;
   return Buffer.from(svg, "utf8");
 }
@@ -144,6 +160,7 @@ export class SharpRenderAdapter implements RenderPort {
           width,
           height,
           defaultFont,
+          fontAssets: input.fontAssets,
         });
         composites.push({ input: svgBuffer, left, top });
       }

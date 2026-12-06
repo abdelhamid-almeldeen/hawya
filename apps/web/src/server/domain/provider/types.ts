@@ -53,13 +53,16 @@ export type ProviderErrorCategory =
   "invalid_request" | "auth" | "rate_limit" | "timeout" | "capacity" | "content_policy" | "unknown";
 
 export class ProviderError extends Error {
+  readonly providerRequestId: string | null;
+
   constructor(
     readonly category: ProviderErrorCategory,
     message: string,
     readonly retryable: boolean,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; providerRequestId?: string | null },
   ) {
     super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = "ProviderError";
+    this.providerRequestId = options?.providerRequestId ?? null;
   }
 }

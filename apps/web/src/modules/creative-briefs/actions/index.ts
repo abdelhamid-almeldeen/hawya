@@ -2,28 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { ROUTES } from "../../../lib/constants/routes";
-import { toActionError } from "../../../lib/errors/action-error";
-import { requireWorkspaceContext } from "../../../server/auth-context";
-import { createServerContainer } from "../../../server/container";
+import { ROUTES } from "@/lib/constants/routes";
+import { toActionError } from "@/lib/errors/action-error";
+import { optionalText, optionalUuid } from "@/lib/utils/form-data";
+import { requireWorkspaceContext } from "@/server/auth-context";
+import { createServerContainer } from "@/server/container";
 import { CreateBriefInputSchema, UpdateBriefInputSchema } from "../schemas";
 
 export type BriefActionState = {
   error: string | null;
   success: string | null;
 };
-
-function optionalText(value: FormDataEntryValue | null): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
-
-function optionalUuid(value: FormDataEntryValue | null): string | null | undefined {
-  if (typeof value !== "string") return undefined;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
 
 export async function createBriefAction(
   _prev: BriefActionState,

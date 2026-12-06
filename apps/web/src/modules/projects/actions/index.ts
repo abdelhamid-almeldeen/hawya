@@ -3,22 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { ROUTES } from "../../../lib/constants/routes";
-import { toActionError } from "../../../lib/errors/action-error";
-import { requireWorkspaceContext } from "../../../server/auth-context";
-import { createServerContainer } from "../../../server/container";
+import { ROUTES } from "@/lib/constants/routes";
+import { toActionError } from "@/lib/errors/action-error";
+import { optionalUuid } from "@/lib/utils/form-data";
+import { requireWorkspaceContext } from "@/server/auth-context";
+import { createServerContainer } from "@/server/container";
 import { CreateProjectInputSchema, UpdateProjectStatusInputSchema } from "../schemas";
 
 export type ProjectActionState = {
   error: string | null;
   success: string | null;
 };
-
-function optionalUuid(value: FormDataEntryValue | null): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
 
 export async function createProjectAction(
   _prev: ProjectActionState,
@@ -28,8 +23,8 @@ export async function createProjectAction(
     const ctx = await requireWorkspaceContext();
     const parsed = CreateProjectInputSchema.parse({
       name: formData.get("name"),
-      brandKitId: optionalUuid(formData.get("brandKitId")),
-      briefId: optionalUuid(formData.get("briefId")),
+      brandKitId: optionalUuid(formData.get("brandKitId")) ?? null,
+      briefId: optionalUuid(formData.get("briefId")) ?? null,
     });
 
     const container = createServerContainer();

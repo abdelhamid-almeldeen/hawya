@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { WorkspaceRole } from "@hawya/shared";
 import type { BrandKit, CreateBrandKitInput, UpdateBrandKitInput } from "../schemas/index";
-import { ForbiddenError, NotFoundError } from "../../../server/domain/errors";
-import { canCreateContent } from "../../../server/security/authorization";
+import { ForbiddenError, NotFoundError } from "@/server/domain/errors";
+import { assertCanCreateContent } from "@/server/security/authorization";
 
 export interface BrandKitRepository {
   create(input: { workspaceId: string } & CreateBrandKitInput): Promise<BrandKit>;
@@ -50,18 +50,12 @@ export class InMemoryBrandKitRepository implements BrandKitRepository {
 export class BrandKitService {
   constructor(private readonly repository: BrandKitRepository) {}
 
-  private assertWritable(role?: WorkspaceRole): void {
-    if (role && !canCreateContent(role)) {
-      throw new ForbiddenError("Viewers have read-only access to brand kits");
-    }
-  }
-
   async create(
     workspaceId: string,
     input: CreateBrandKitInput,
     role?: WorkspaceRole,
   ): Promise<BrandKit> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "brand kits");
     return this.repository.create({ workspaceId, ...input });
   }
 
@@ -84,13 +78,13 @@ export class BrandKitService {
     input: UpdateBrandKitInput,
     role?: WorkspaceRole,
   ): Promise<BrandKit> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "brand kits");
     await this.get(workspaceId, id);
     return this.repository.update(id, input);
   }
 
   async delete(workspaceId: string, id: string, role?: WorkspaceRole): Promise<void> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "brand kits");
     await this.get(workspaceId, id);
     await this.repository.delete(id);
   }

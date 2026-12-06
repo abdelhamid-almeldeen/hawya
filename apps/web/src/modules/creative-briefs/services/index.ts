@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { MAX_CTA_LENGTH, MAX_HEADLINE_LENGTH, type WorkspaceRole } from "@hawya/shared";
 import type { CreateBriefInput, CreativeBrief, UpdateBriefInput } from "../schemas/index";
-import { ForbiddenError, NotFoundError, ValidationError } from "../../../server/domain/errors";
-import { canCreateContent } from "../../../server/security/authorization";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/server/domain/errors";
+import { assertCanCreateContent } from "@/server/security/authorization";
 import type { BrandKit } from "../../brands/schemas/index";
 
 /**
@@ -140,19 +140,13 @@ export class CreativeBriefService {
 
   constructor(private readonly repository: CreativeBriefRepository) {}
 
-  private assertWritable(role?: WorkspaceRole): void {
-    if (role && !canCreateContent(role)) {
-      throw new ForbiddenError("Viewers have read-only access to creative briefs");
-    }
-  }
-
   async create(
     workspaceId: string,
     createdBy: string | null,
     input: CreateBriefInput,
     role?: WorkspaceRole,
   ): Promise<CreativeBrief> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "creative briefs");
     const issues = this.validator.validateForPlatform(input);
     if (issues.length > 0) {
       throw new ValidationError(issues.join(" "), { issues });
@@ -179,7 +173,7 @@ export class CreativeBriefService {
     input: UpdateBriefInput,
     role?: WorkspaceRole,
   ): Promise<CreativeBrief> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "creative briefs");
     const existing = await this.get(workspaceId, id);
     const merged: CreateBriefInput = {
       title: input.title ?? existing.title,
@@ -203,7 +197,7 @@ export class CreativeBriefService {
   }
 
   async delete(workspaceId: string, id: string, role?: WorkspaceRole): Promise<void> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "creative briefs");
     await this.get(workspaceId, id);
     await this.repository.delete(id);
   }

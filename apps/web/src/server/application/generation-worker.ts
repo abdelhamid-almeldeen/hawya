@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   ASPECT_RATIO_DIMENSIONS,
   type AspectRatio,
@@ -29,16 +30,19 @@ export type GeneratedAssetStore = {
   }): Promise<{ id: string }>;
 };
 
+const ImageJobPayloadSchema = z.object({
+  generationId: z.uuid(),
+});
+
 const AMBIGUOUS_PROVIDER_ERRORS = new Set(["timeout", "unknown"]);
 
 /**
  * Pure application-layer job processor for generation jobs.
  *
  * Depends strictly on application ports (never infrastructure, Next, or React).
- * Resolves the provider connection's secretRef only at execution time, stores
- * returned image bytes as private `generated_image` brand assets, and maps
- * ambiguous provider failures (`timeout`, `unknown`) to `unknown` status so
- * they are never auto-retried blindly.
+ * Validates job payloads with Zod, resolves credentials only at execution time,
+ * stores returned images as private `generated_image` brand assets, and persists
+ * `providerRequestId` even on failures/ambiguous completions for reconciliation.
  */
 export class GenerationWorker {
   constructor(
@@ -50,12 +54,8 @@ export class GenerationWorker {
   ) {}
 
   async processImageJob(payload: Record<string, unknown>): Promise<void> {
-    const generationId = payload.generationId;
-    if (typeof generationId !== "string" || !generationId) {
-      throw new Error("Missing generationId in job payload");
-    }
-
-    const record = await this.generations.findById(generationId);
+    const parsed = ImageJobPayloadSchema.parse(payload);
+    const record = await this.generations.findById(parsed.generationId);
     if (!record) return;
 
     await this.generations.updateStatus(record.id, "running");
@@ -132,11 +132,13 @@ export class GenerationWorker {
       if (error instanceof ProviderError) {
         const nextStatus = AMBIGUOUS_PROVIDER_ERRORS.has(error.category) ? "unknown" : "failed";
         await this.generations.updateStatus(record.id, nextStatus, {
+          providerRequestId: error.providerRequestId ?? record.providerRequestId,
           error: { category: error.category, message: error.message },
         });
         this.logger.warn("generation.errored", {
           generationId: record.id,
           category: error.category,
+          providerRequestId: error.providerRequestId ?? record.providerRequestId,
           nextStatus,
           correlationId: record.correlationId,
         });

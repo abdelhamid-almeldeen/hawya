@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { ProjectStatusSchema } from "@hawya/shared";
+import { ProjectStatusSchema, type ProjectStatus } from "@hawya/shared";
+
+export const ALLOWED_PROJECT_STATUS_TRANSITIONS: Record<ProjectStatus, ProjectStatus[]> = {
+  draft: ["in_progress"],
+  in_progress: ["ready", "archived"],
+  ready: ["in_progress", "archived"],
+  archived: [],
+};
 
 export const CreateProjectInputSchema = z.object({
   name: z.string().min(1).max(160),

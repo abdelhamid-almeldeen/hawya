@@ -94,7 +94,10 @@ export async function toggleProviderConnectionAction(
     const ctx = await requireWorkspaceContext();
     assertProviderRateLimit(ctx.workspace.id);
     const connectionId = z.uuid().parse(formData.get("connectionId"));
-    const isActive = formData.get("isActive") === "true";
+    const isActive = z
+      .enum(["true", "false"])
+      .transform((v) => v === "true")
+      .parse(formData.get("isActive"));
 
     const container = createServerContainer();
     const updated = await container.providerManagement.setActive({

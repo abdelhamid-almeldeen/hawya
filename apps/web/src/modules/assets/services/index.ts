@@ -20,7 +20,7 @@ import {
   buildWorkspaceStoragePath,
   sanitizeFileName,
 } from "../../../server/infrastructure/storage/path-validation";
-import { canCreateContent } from "../../../server/security/authorization";
+import { assertCanCreateContent } from "@/server/security/authorization";
 
 export const DEFAULT_UPLOAD_CONSTRAINTS: UploadConstraints = {
   maxBytes: MAX_UPLOAD_BYTES,
@@ -121,18 +121,12 @@ export class BrandAssetService {
     private readonly audit?: AuditPort,
   ) {}
 
-  private assertWritable(role?: WorkspaceRole): void {
-    if (role && !canCreateContent(role)) {
-      throw new ForbiddenError("Viewers cannot upload or delete brand assets");
-    }
-  }
-
   async requestUpload(
     workspaceId: string,
     input: RequestAssetUploadInput,
     role?: WorkspaceRole,
   ): Promise<{ assetId: string; storagePath: string; uploadUrl: string }> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "brand assets");
     this.validator.validateUpload({
       contentType: input.contentType,
       byteSize: input.byteSize,
@@ -151,7 +145,7 @@ export class BrandAssetService {
     input: FinalizeAssetUploadInput,
     role?: WorkspaceRole,
   ): Promise<AssetMetadata> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "brand assets");
     this.validator.validateUpload({
       contentType: input.contentType,
       byteSize: input.byteSize,
@@ -237,7 +231,7 @@ export class BrandAssetService {
     id: string,
     role?: WorkspaceRole,
   ): Promise<void> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "brand assets");
     const asset = await this.get(workspaceId, id);
     await this.storage.delete(asset.storagePath);
     await this.repository.delete(asset.id);

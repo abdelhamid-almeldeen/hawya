@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { ProjectStatus, WorkspaceRole } from "@hawya/shared";
-import type { CreateProjectInput, Project } from "../schemas/index";
-import { ForbiddenError, NotFoundError } from "../../../server/domain/errors";
-import { canCreateContent } from "../../../server/security/authorization";
+import {
+  ALLOWED_PROJECT_STATUS_TRANSITIONS,
+  type CreateProjectInput,
+  type Project,
+} from "../schemas/index";
+import { ForbiddenError, NotFoundError } from "@/server/domain/errors";
+import { assertCanCreateContent } from "@/server/security/authorization";
 
 export interface ProjectRepository {
   create(
@@ -53,21 +57,8 @@ export class InMemoryProjectRepository implements ProjectRepository {
   }
 }
 
-const ALLOWED_TRANSITIONS: Record<ProjectStatus, ProjectStatus[]> = {
-  draft: ["in_progress"],
-  in_progress: ["ready", "archived"],
-  ready: ["in_progress", "archived"],
-  archived: [],
-};
-
 export class ProjectService {
   constructor(private readonly repository: ProjectRepository) {}
-
-  private assertWritable(role?: WorkspaceRole): void {
-    if (role && !canCreateContent(role)) {
-      throw new ForbiddenError("Viewers have read-only access to projects");
-    }
-  }
 
   async create(
     workspaceId: string,
@@ -75,7 +66,7 @@ export class ProjectService {
     input: CreateProjectInput,
     role?: WorkspaceRole,
   ): Promise<Project> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "projects");
     return this.repository.create({ workspaceId, createdBy, ...input });
   }
 
@@ -98,9 +89,9 @@ export class ProjectService {
     status: ProjectStatus,
     role?: WorkspaceRole,
   ): Promise<Project> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "projects");
     const project = await this.get(workspaceId, id);
-    const allowed = ALLOWED_TRANSITIONS[project.status] ?? [];
+    const allowed = ALLOWED_PROJECT_STATUS_TRANSITIONS[project.status] ?? [];
     if (!allowed.includes(status)) {
       throw new ForbiddenError(`Cannot transition project from ${project.status} to ${status}`, {
         from: project.status,
@@ -111,7 +102,7 @@ export class ProjectService {
   }
 
   async delete(workspaceId: string, id: string, role?: WorkspaceRole): Promise<void> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "projects");
     await this.get(workspaceId, id);
     await this.repository.delete(id);
   }

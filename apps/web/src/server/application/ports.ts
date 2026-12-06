@@ -111,6 +111,12 @@ export type ResolvedRenderAsset = {
   contentType: string;
 };
 
+export type FontFaceAsset = {
+  family: string;
+  bytes: Uint8Array;
+  contentType: string;
+};
+
 export type RenderInput = {
   document: CompositionDocument;
   boxes: ReadonlyMap<string, ComputedBox>;
@@ -118,6 +124,7 @@ export type RenderInput = {
   targetHeight: number;
   format: RenderFormat;
   assets: ReadonlyMap<string, ResolvedRenderAsset>;
+  fontAssets?: FontFaceAsset[];
   backgroundColor?: string;
   headingFont?: string;
   bodyFont?: string;

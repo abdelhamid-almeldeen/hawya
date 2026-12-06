@@ -22,7 +22,7 @@ import { logger } from "./observability/logger";
 import { LoggerAuditAdapter } from "./security/audit";
 import { InMemoryRateLimiter } from "./security/rate-limit";
 import { createSecretsPort } from "./security/secrets";
-import { hasSupabaseConfig } from "./config/env";
+import { getEnv, hasSupabaseConfig } from "./config/env";
 import type {
   AuditPort,
   GenerationRepository,
@@ -84,6 +84,8 @@ const globalForHawya = globalThis as typeof globalThis & {
   __hawyaDevStores?: DevMemoryStores;
   __hawyaGenerationLimiter?: InMemoryRateLimiter;
   __hawyaProviderLimiter?: InMemoryRateLimiter;
+  __hawyaExportLimiter?: InMemoryRateLimiter;
+  __hawyaUploadLimiter?: InMemoryRateLimiter;
 };
 
 function getDevStores(): DevMemoryStores {
@@ -115,6 +117,20 @@ export function getProviderConnectionRateLimiter(): InMemoryRateLimiter {
     globalForHawya.__hawyaProviderLimiter = new InMemoryRateLimiter(20, 60_000);
   }
   return globalForHawya.__hawyaProviderLimiter;
+}
+
+export function getExportRateLimiter(): InMemoryRateLimiter {
+  if (!globalForHawya.__hawyaExportLimiter) {
+    globalForHawya.__hawyaExportLimiter = new InMemoryRateLimiter(30, 60_000);
+  }
+  return globalForHawya.__hawyaExportLimiter;
+}
+
+export function getAssetUploadRateLimiter(): InMemoryRateLimiter {
+  if (!globalForHawya.__hawyaUploadLimiter) {
+    globalForHawya.__hawyaUploadLimiter = new InMemoryRateLimiter(40, 60_000);
+  }
+  return globalForHawya.__hawyaUploadLimiter;
 }
 
 export type ServerContainer = {
@@ -184,12 +200,14 @@ export function createServerContainer(): ServerContainer {
 
   const registry = new ProviderRegistry();
   registry.register(new OpenAiProviderAdapter({ secrets }));
-  registry.register(
-    new InMemoryProviderAdapter({
-      provider: "other",
-      capabilities: ["text", "image_generation", "image_editing"],
-    }),
-  );
+  if (getEnv().NODE_ENV !== "production") {
+    registry.register(
+      new InMemoryProviderAdapter({
+        provider: "other",
+        capabilities: ["text", "image_generation", "image_editing"],
+      }),
+    );
+  }
 
   const queue = new InMemoryQueue();
   const workspaces = new WorkspaceService(workspaceRepo);

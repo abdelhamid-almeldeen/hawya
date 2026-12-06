@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { ASPECT_RATIO_DIMENSIONS, type WorkspaceRole } from "@hawya/shared";
-import { CompositionService } from "../../../server/application/composition.service";
-import { ForbiddenError, NotFoundError } from "../../../server/domain/errors";
-import { canCreateContent } from "../../../server/security/authorization";
+import { CompositionService } from "@/server/application/composition.service";
+import { ForbiddenError, NotFoundError } from "@/server/domain/errors";
+import { assertCanCreateContent } from "@/server/security/authorization";
 import type { CompositionDocument, DesignVersion, SaveDesignVersionInput } from "../schemas/index";
 
 export { CompositionService };
@@ -63,19 +63,13 @@ export class DesignVersionService {
 
   constructor(private readonly repository: DesignVersionRepository) {}
 
-  private assertWritable(role?: WorkspaceRole): void {
-    if (role && !canCreateContent(role)) {
-      throw new ForbiddenError("Viewers have read-only access to design versions");
-    }
-  }
-
   async saveVersion(
     workspaceId: string,
     userId: string | null,
     input: SaveDesignVersionInput,
     role?: WorkspaceRole,
   ): Promise<DesignVersion> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "design versions");
     this.composition.validateLayers(input.layers);
     const dims = ASPECT_RATIO_DIMENSIONS[input.aspectRatio];
 
@@ -119,7 +113,7 @@ export class DesignVersionService {
     versionId: string,
     role?: WorkspaceRole,
   ): Promise<DesignVersion> {
-    this.assertWritable(role);
+    assertCanCreateContent(role, "design versions");
     const target = await this.get(workspaceId, versionId);
     return this.saveVersion(
       workspaceId,

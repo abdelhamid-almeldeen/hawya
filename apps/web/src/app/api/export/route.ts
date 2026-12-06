@@ -1,22 +1,27 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { PLATFORM_DIMENSIONS } from "@hawya/shared";
-import { toErrorResponse } from "../../../lib/errors/http";
-import { ExportDesignVersionRequestSchema } from "../../../modules/assets/schemas";
-import { requireWorkspaceContext } from "../../../server/auth-context";
-import { CompositionService } from "../../../server/application/composition.service";
-import type { ResolvedRenderAsset } from "../../../server/application/ports";
-import { createServerContainer } from "../../../server/container";
+import { AppError } from "@/lib/errors/app-error";
+import { toErrorResponse } from "@/lib/errors/http";
+import { ExportDesignVersionRequestSchema } from "@/modules/assets/schemas";
+import { requireWorkspaceContext } from "@/server/auth-context";
+import { CompositionService } from "@/server/application/composition.service";
+import type { FontFaceAsset, ResolvedRenderAsset } from "@/server/application/ports";
+import { createServerContainer, getExportRateLimiter } from "@/server/container";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const body = await request.json();
+    const body: unknown = await request.json();
     const parsed = ExportDesignVersionRequestSchema.parse(body);
     const ctx = await requireWorkspaceContext();
-    const container = createServerContainer();
 
+    if (!getExportRateLimiter().check(`export:${ctx.workspace.id}`).allowed) {
+      throw AppError.rateLimited("Export rate limit exceeded. Please try again shortly.");
+    }
+
+    const container = createServerContainer();
     const version = await container.designVersions.get(ctx.workspace.id, parsed.designVersionId);
     const project = await container.projects.get(ctx.workspace.id, version.projectId);
     const brandKit = project.brandKitId
@@ -46,6 +51,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }),
     );
 
+    const fontAssets: FontFaceAsset[] = [];
+    const fontRefs: Array<{ assetId: string | null | undefined; family: string | undefined }> = [
+      { assetId: brandKit?.headingFontAssetId, family: brandKit?.headingFont },
+      { assetId: brandKit?.bodyFontAssetId, family: brandKit?.bodyFont },
+    ];
+    for (const ref of fontRefs) {
+      if (!ref.assetId || !ref.family) continue;
+      const meta = await container.brandAssets.get(ctx.workspace.id, ref.assetId).catch(() => null);
+      if (!meta) continue;
+      const obj = await container.storage.getObject(meta.storagePath).catch(() => null);
+      if (obj) {
+        fontAssets.push({ family: ref.family, bytes: obj.bytes, contentType: meta.contentType });
+      }
+    }
+
     const dims = PLATFORM_DIMENSIONS[parsed.platform];
     const rendered = await container.renderer.render({
       document: version.composition,
@@ -54,6 +74,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       targetHeight: dims.height,
       format: parsed.format,
       assets,
+      fontAssets,
       backgroundColor: brandKit?.secondaryColor ?? "#FFFFFF",
       headingFont: brandKit?.headingFont,
       bodyFont: brandKit?.bodyFont,

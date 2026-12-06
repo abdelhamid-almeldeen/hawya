@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Capability } from "@hawya/shared";
 import type {
   ConnectionValidationResult,
@@ -22,6 +23,46 @@ export type OpenAiAdapterOptions = {
 const SUPPORTED_CAPABILITIES: readonly Capability[] = ["image_generation", "text"];
 const RETRYABLE_CATEGORIES = new Set<ProviderErrorCategory>(["rate_limit", "capacity"]);
 
+const OpenAiErrorBodySchema = z.object({
+  error: z
+    .object({
+      code: z.string().optional(),
+      message: z.string().optional(),
+    })
+    .optional(),
+});
+
+const OpenAiModelsResponseSchema = z.object({
+  data: z.array(z.object({ id: z.string() })).default([]),
+});
+
+const OpenAiImagesResponseSchema = z.object({
+  data: z
+    .array(
+      z.object({
+        b64_json: z.string().optional(),
+        url: z.string().optional(),
+      }),
+    )
+    .default([]),
+});
+
+const OpenAiChatResponseSchema = z.object({
+  choices: z
+    .array(
+      z.object({
+        message: z.object({ content: z.string().nullable().optional() }).optional(),
+      }),
+    )
+    .default([]),
+  usage: z
+    .object({
+      prompt_tokens: z.number().optional(),
+      completion_tokens: z.number().optional(),
+    })
+    .optional(),
+});
+
 function pickImageSize(width: number, height: number): "1024x1024" | "1024x1536" | "1536x1024" {
   if (width === height) return "1024x1024";
   return height > width ? "1024x1536" : "1536x1024";
@@ -42,9 +83,11 @@ function classifyHttpError(
   let code = "";
   let rawMessage = "";
   try {
-    const parsed = JSON.parse(bodyText) as { error?: { code?: string; message?: string } };
-    code = parsed.error?.code ?? "";
-    rawMessage = parsed.error?.message ?? "";
+    const parsed = OpenAiErrorBodySchema.safeParse(JSON.parse(bodyText));
+    if (parsed.success) {
+      code = parsed.data.error?.code ?? "";
+      rawMessage = parsed.data.error?.message ?? "";
+    }
   } catch {
     rawMessage = bodyText;
   }
@@ -94,8 +137,8 @@ function classifyHttpError(
  *
  * Handles credential decryption strictly at call time, per-request timeouts,
  * bounded retries ONLY on retryable non-ambiguous failures (`rate_limit` /
- * `capacity` when not already timed out), correlation ID propagation, and
- * sanitization of vendor errors.
+ * `capacity`), Zod validation of vendor payloads, correlation ID propagation,
+ * and sanitization of vendor errors.
  */
 export class OpenAiProviderAdapter implements ProviderPort {
   readonly provider = "openai";
@@ -134,14 +177,15 @@ export class OpenAiProviderAdapter implements ProviderPort {
   }
 
   async listModels(secretRef: string): Promise<ModelRef[]> {
-    const { json } = await this.requestJson<{ data?: Array<{ id: string }> }>({
+    const { data: json } = await this.requestJson({
       path: "/models",
       method: "GET",
       secretRef,
+      schema: OpenAiModelsResponseSchema,
       allowRetry: true,
     });
 
-    const ids = (json.data ?? []).map((item) => item.id);
+    const ids = json.data.map((item) => item.id);
     const filtered = ids
       .filter((id) => id.includes("image") || id.includes("dall-e") || id.includes("gpt-4"))
       .slice(0, 12);
@@ -164,28 +208,26 @@ export class OpenAiProviderAdapter implements ProviderPort {
         ? request.parameters.correlationId
         : undefined;
 
-    const payload: Record<string, unknown> = {
-      model,
-      prompt: request.prompt,
-      size: pickImageSize(request.width, request.height),
-      n: 1,
-    };
-
-    const { json, requestId } = await this.requestJson<{
-      data?: Array<{ b64_json?: string; url?: string }>;
-    }>({
+    const { data: json, requestId } = await this.requestJson({
       path: "/images/generations",
       method: "POST",
-      body: payload,
+      body: {
+        model,
+        prompt: request.prompt,
+        size: pickImageSize(request.width, request.height),
+        n: 1,
+      },
       secretRef,
       correlationId,
-      // Never auto-retry timeouts or ambiguous network states on chargeable image endpoints.
+      schema: OpenAiImagesResponseSchema,
       allowRetry: true,
     });
 
-    const first = json.data?.[0];
+    const first = json.data[0];
     if (!first) {
-      throw new ProviderError("unknown", "Provider returned no image data", false);
+      throw new ProviderError("unknown", "Provider returned no image data", false, {
+        providerRequestId: requestId,
+      });
     }
 
     let bytes: Uint8Array;
@@ -194,11 +236,15 @@ export class OpenAiProviderAdapter implements ProviderPort {
     } else if (first.url) {
       const imgRes = await this.fetchFn(first.url);
       if (!imgRes.ok) {
-        throw new ProviderError("unknown", "Failed to download generated image", false);
+        throw new ProviderError("unknown", "Failed to download generated image", false, {
+          providerRequestId: requestId,
+        });
       }
       bytes = new Uint8Array(await imgRes.arrayBuffer());
     } else {
-      throw new ProviderError("unknown", "Provider returned empty image payload", false);
+      throw new ProviderError("unknown", "Provider returned empty image payload", false, {
+        providerRequestId: requestId,
+      });
     }
 
     return {
@@ -222,10 +268,7 @@ export class OpenAiProviderAdapter implements ProviderPort {
     }
     messages.push({ role: "user", content: request.prompt });
 
-    const { json, requestId } = await this.requestJson<{
-      choices?: Array<{ message?: { content?: string | null } }>;
-      usage?: { prompt_tokens?: number; completion_tokens?: number };
-    }>({
+    const { data: json, requestId } = await this.requestJson({
       path: "/chat/completions",
       method: "POST",
       body: {
@@ -235,10 +278,11 @@ export class OpenAiProviderAdapter implements ProviderPort {
         temperature: request.temperature ?? 0.7,
       },
       secretRef,
+      schema: OpenAiChatResponseSchema,
       allowRetry: true,
     });
 
-    const text = json.choices?.[0]?.message?.content ?? "";
+    const text = json.choices[0]?.message?.content ?? "";
     return {
       providerRequestId: requestId ?? undefined,
       assetIds: [],
@@ -256,8 +300,9 @@ export class OpenAiProviderAdapter implements ProviderPort {
     body?: Record<string, unknown>;
     secretRef: string;
     correlationId?: string;
+    schema: z.ZodType<T>;
     allowRetry: boolean;
-  }): Promise<{ json: T; requestId: string | null }> {
+  }): Promise<{ data: T; requestId: string | null }> {
     const apiKey = await this.options.secrets.decrypt(params.secretRef);
 
     let attempt = 0;
@@ -289,6 +334,7 @@ export class OpenAiProviderAdapter implements ProviderPort {
             classified.category,
             classified.message,
             classified.retryable,
+            { providerRequestId: requestId },
           );
 
           if (
@@ -306,14 +352,19 @@ export class OpenAiProviderAdapter implements ProviderPort {
           throw providerErr;
         }
 
-        const json = (await response.json()) as T;
-        return { json, requestId };
+        const rawJson: unknown = await response.json();
+        const parsed = params.schema.safeParse(rawJson);
+        if (!parsed.success) {
+          throw new ProviderError("unknown", "Provider returned unexpected payload shape", false, {
+            providerRequestId: requestId,
+          });
+        }
+        return { data: parsed.data, requestId };
       } catch (error) {
         if (error instanceof ProviderError) {
           throw error;
         }
         if (error instanceof Error && error.name === "AbortError") {
-          // Timeout is ambiguous — never auto-retry.
           throw new ProviderError("timeout", "Provider request timed out", false, {
             cause: error,
           });

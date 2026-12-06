@@ -113,13 +113,12 @@ export function createSecretsPort(): SecretsPort {
         "SECRET_ENCRYPTION_KEY_ID is required to store provider credentials in production",
       );
     }
-    const masterKey = env.SECRET_ENCRYPTION_MASTER_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!masterKey) {
+    if (!env.SECRET_ENCRYPTION_MASTER_KEY) {
       throw new Error(
         "SECRET_ENCRYPTION_MASTER_KEY is required to encrypt provider credentials in production",
       );
     }
-    return new AesGcmSecretsAdapter(env.SECRET_ENCRYPTION_KEY_ID, masterKey);
+    return new AesGcmSecretsAdapter(env.SECRET_ENCRYPTION_KEY_ID, env.SECRET_ENCRYPTION_MASTER_KEY);
   }
 
   if (env.SECRET_ENCRYPTION_KEY_ID) {

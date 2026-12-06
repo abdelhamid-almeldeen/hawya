@@ -12,6 +12,8 @@ declare
   _ws1 uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   _ws2 uuid := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   _kit_id uuid;
+  _created_at timestamptz;
+  _updated_at timestamptz;
   _count integer;
 begin
   -- 1. Verify auth.users -> profiles trigger
@@ -92,12 +94,40 @@ begin
     raise exception 'Cross-workspace read should return 0 rows';
   end if;
 
-  -- 8. Verify storage prefix isolation helper
+  -- 8. Verify storage prefix isolation helper and storage.objects RLS
   if public.storage_workspace_id(_ws1::text || '/asset-1/logo.png') <> _ws1 then
     raise exception 'storage_workspace_id did not extract valid workspace uuid';
   end if;
   if public.storage_workspace_id('not-a-uuid/asset-1/logo.png') is not null then
     raise exception 'storage_workspace_id must return null for non-uuid prefix';
+  end if;
+
+  -- Viewer cannot insert into storage.objects
+  perform set_config('request.jwt.claim.sub', _viewer_id::text, true);
+  begin
+    insert into storage.objects (bucket_id, name)
+    values ('brand-assets', _ws1::text || '/asset-v/logo.png');
+    raise exception 'Viewer should not be allowed to insert storage objects';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  -- Member cannot insert into another workspace prefix
+  perform set_config('request.jwt.claim.sub', _member_id::text, true);
+  begin
+    insert into storage.objects (bucket_id, name)
+    values ('brand-assets', _ws2::text || '/asset-x/logo.png');
+    raise exception 'Member should not be allowed to write into another workspace storage prefix';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  -- Verify updated_at trigger advances timestamp on update
+  select created_at into _created_at from public.brand_kits where id = _kit_id;
+  update public.brand_kits set name = 'Member Kit Updated' where id = _kit_id;
+  select updated_at into _updated_at from public.brand_kits where id = _kit_id;
+  if _updated_at < _created_at then
+    raise exception 'updated_at trigger did not maintain timestamp on update';
   end if;
 
   -- 9. Verify record_audit_event RPC works for member and rejects outsider

@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+package-lock.json
+.env
+.env.local
+.env.*.local
+.vercel
+*.log
+.DS_Store
+docs/**

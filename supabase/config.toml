@@ -1,0 +1,39 @@
+# Hawya Supabase project configuration.
+# `project_id` is a placeholder; set it to your Supabase project ref before
+# running `supabase db push` or `supabase start`.
+
+project_id = "hawya"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["https://localhost:3000"]
+# Token lifetimes and provider settings are configured in the Supabase dashboard.
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+
+[storage]
+enabled = true
+file_size_limit = "25MB"
+# Brand assets live in a private bucket created via the SQL migration.
+
+[db]
+port = 54323
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[analytics]
+enabled = false

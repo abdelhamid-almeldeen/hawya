@@ -1,16 +1,20 @@
-import { redirect } from "next/navigation";
 import { DashboardShell } from "../../components/layout/dashboard-shell";
-import { ROUTES } from "../../lib/constants/routes";
-import { createAuthService } from "../../modules/auth/services";
+import { loadActiveWorkspaceContext, requirePageSession } from "../../server/auth-context";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const auth = await createAuthService();
-  const user = await auth.getSession();
-  if (!user) {
-    redirect(ROUTES.login);
-  }
+  const user = await requirePageSession();
+  const context = await loadActiveWorkspaceContext(user);
 
-  return <DashboardShell user={user}>{children}</DashboardShell>;
+  return (
+    <DashboardShell
+      user={user}
+      memberships={context.memberships}
+      activeWorkspaceId={context.workspace?.id ?? null}
+      activeRole={context.role}
+    >
+      {children}
+    </DashboardShell>
+  );
 }

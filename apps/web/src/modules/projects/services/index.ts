@@ -1,19 +1,25 @@
 import { randomUUID } from "node:crypto";
-import type { ProjectStatus } from "@hawya/shared";
+import type { ProjectStatus, WorkspaceRole } from "@hawya/shared";
 import type { CreateProjectInput, Project } from "../schemas/index";
 import { ForbiddenError, NotFoundError } from "../../../server/domain/errors";
+import { canCreateContent } from "../../../server/security/authorization";
 
 export interface ProjectRepository {
-  create(input: { workspaceId: string; createdBy: string | null } & CreateProjectInput): Promise<Project>;
+  create(
+    input: { workspaceId: string; createdBy: string | null } & CreateProjectInput,
+  ): Promise<Project>;
   findById(id: string): Promise<Project | null>;
   listByWorkspace(workspaceId: string): Promise<Project[]>;
   updateStatus(id: string, status: ProjectStatus): Promise<Project>;
+  delete(id: string): Promise<void>;
 }
 
 export class InMemoryProjectRepository implements ProjectRepository {
   private readonly rows = new Map<string, Project>();
 
-  async create(input: { workspaceId: string; createdBy: string | null } & CreateProjectInput): Promise<Project> {
+  async create(
+    input: { workspaceId: string; createdBy: string | null } & CreateProjectInput,
+  ): Promise<Project> {
     const now = new Date().toISOString();
     const project: Project = {
       id: randomUUID(),
@@ -41,6 +47,10 @@ export class InMemoryProjectRepository implements ProjectRepository {
     this.rows.set(id, updated);
     return updated;
   }
+
+  async delete(id: string): Promise<void> {
+    this.rows.delete(id);
+  }
 }
 
 const ALLOWED_TRANSITIONS: Record<ProjectStatus, ProjectStatus[]> = {
@@ -53,11 +63,19 @@ const ALLOWED_TRANSITIONS: Record<ProjectStatus, ProjectStatus[]> = {
 export class ProjectService {
   constructor(private readonly repository: ProjectRepository) {}
 
+  private assertWritable(role?: WorkspaceRole): void {
+    if (role && !canCreateContent(role)) {
+      throw new ForbiddenError("Viewers have read-only access to projects");
+    }
+  }
+
   async create(
     workspaceId: string,
     createdBy: string | null,
     input: CreateProjectInput,
+    role?: WorkspaceRole,
   ): Promise<Project> {
+    this.assertWritable(role);
     return this.repository.create({ workspaceId, createdBy, ...input });
   }
 
@@ -70,7 +88,17 @@ export class ProjectService {
     return project;
   }
 
-  async updateStatus(workspaceId: string, id: string, status: ProjectStatus): Promise<Project> {
+  async list(workspaceId: string): Promise<Project[]> {
+    return this.repository.listByWorkspace(workspaceId);
+  }
+
+  async updateStatus(
+    workspaceId: string,
+    id: string,
+    status: ProjectStatus,
+    role?: WorkspaceRole,
+  ): Promise<Project> {
+    this.assertWritable(role);
     const project = await this.get(workspaceId, id);
     const allowed = ALLOWED_TRANSITIONS[project.status] ?? [];
     if (!allowed.includes(status)) {
@@ -80,5 +108,11 @@ export class ProjectService {
       );
     }
     return this.repository.updateStatus(id, status);
+  }
+
+  async delete(workspaceId: string, id: string, role?: WorkspaceRole): Promise<void> {
+    this.assertWritable(role);
+    await this.get(workspaceId, id);
+    await this.repository.delete(id);
   }
 }

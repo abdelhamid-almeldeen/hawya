@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@hawya/shared"],
   // Keep server-only dependencies out of the client bundle.
   serverExternalPackages: ["@supabase/supabase-js", "sharp"],
+  experimental: {
+    agentUpgrade: "security",
+  },
 };
 
 export default nextConfig;

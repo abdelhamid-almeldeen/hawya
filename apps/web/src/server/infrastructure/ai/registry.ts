@@ -31,4 +31,8 @@ export class ProviderRegistry {
   list(): ProviderPort[] {
     return [...this.ports.values()];
   }
+
+  asMap(): ReadonlyMap<ProviderKind, ProviderPort> {
+    return this.ports;
+  }
 }

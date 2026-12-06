@@ -1,4 +1,6 @@
 import "server-only";
+import { GenerationService } from "./application/generation.service";
+import { GenerationWorker } from "./application/generation-worker";
 import { ProviderRegistry } from "./infrastructure/ai/registry";
 import { InMemoryProviderAdapter } from "./infrastructure/ai/in-memory.adapter";
 import { OpenAiProviderAdapter } from "./infrastructure/ai/openai.adapter";
@@ -57,6 +59,7 @@ import {
   InMemoryDesignVersionRepository,
   type DesignVersionRepository,
 } from "../modules/composition/services";
+import { GenerationModuleService } from "../modules/generations/services";
 
 type DevMemoryStores = {
   workspaces: WorkspaceRepository;
@@ -116,6 +119,7 @@ export type ServerContainer = {
   providerManagement: ProviderConnectionManagementService;
   projects: ProjectService;
   designVersions: DesignVersionService;
+  generations: GenerationModuleService;
   generationsRepo: GenerationRepository;
   storage: StoragePort;
   secrets: SecretsPort;
@@ -194,13 +198,42 @@ export function createServerContainer(): ServerContainer {
   );
 
   const queue = new InMemoryQueue();
+  const workspaces = new WorkspaceService(workspaceRepo);
+  const brandAssets = new BrandAssetService(brandAssetRepo, storage, audit);
+  const providerConnections = new ProviderConnectionService(connectionRepo);
+
+  const worker = new GenerationWorker(
+    registry.asMap(),
+    generationsRepo,
+    { findConnection: (id) => connectionRepo.findById(id) },
+    brandAssets,
+    logger,
+  );
+  queue.register("generation.image_generation", (payload) => worker.processImageJob(payload));
+
+  const generationService = new GenerationService(
+    registry.asMap(),
+    generationsRepo,
+    queue,
+    logger,
+  );
+  const generations = new GenerationModuleService(
+    generationService,
+    (workspaceId, userId) => workspaces.authorize(workspaceId, userId),
+    {
+      connections: providerConnections,
+      rateLimiter: getGenerationRateLimiter(),
+      audit,
+      generations: generationsRepo,
+    },
+  );
 
   return {
-    workspaces: new WorkspaceService(workspaceRepo),
+    workspaces,
     brandKits: new BrandKitService(brandKitRepo),
-    brandAssets: new BrandAssetService(brandAssetRepo, storage, audit),
+    brandAssets,
     creativeBriefs: new CreativeBriefService(briefRepo),
-    providerConnections: new ProviderConnectionService(connectionRepo),
+    providerConnections,
     providerManagement: new ProviderConnectionManagementService(
       connectionRepo,
       secrets,
@@ -209,6 +242,7 @@ export function createServerContainer(): ServerContainer {
     ),
     projects: new ProjectService(projectRepo),
     designVersions: new DesignVersionService(designVersionRepo),
+    generations,
     generationsRepo,
     storage,
     secrets,

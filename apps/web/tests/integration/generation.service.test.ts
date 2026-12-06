@@ -1,10 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import type { ProviderKind } from "@hawya/shared";
 import { GenerationService } from "../../src/server/application/generation.service";
-import type { GenerationRepository, LoggerPort } from "../../src/server/application/ports";
+import { GenerationWorker } from "../../src/server/application/generation-worker";
+import type {
+  GenerationRepository,
+  LoggerPort,
+  ProviderPort,
+} from "../../src/server/application/ports";
 import type { GenerationRecord } from "../../src/server/domain/generation";
+import { ProviderError } from "../../src/server/domain/provider/types";
 import { InMemoryProviderAdapter } from "../../src/server/infrastructure/ai/in-memory.adapter";
 import { InMemoryQueue } from "../../src/server/jobs/queue";
+import { InMemoryRateLimiter } from "../../src/server/security/rate-limit";
+import {
+  InMemoryProviderConnectionRepository,
+  ProviderConnectionService,
+} from "../../src/modules/ai-providers/services";
+import { GenerationModuleService } from "../../src/modules/generations/services";
 
 class RecordingLogger implements LoggerPort {
   readonly warnings: Array<{ message: string; fields?: Record<string, unknown> }> = [];
@@ -213,5 +226,153 @@ describe("GenerationService", () => {
     expect(second.id).toBe(first.id);
     expect(otherWorkspace.id).not.toBe(first.id);
     expect(enqueued).toHaveLength(2);
+  });
+});
+
+describe("GenerationWorker and GenerationModuleService", () => {
+  it("executes queued image generation, stores PNG asset, and marks succeeded", async () => {
+    const queue = new InMemoryQueue();
+    const generations = new InMemoryGenerationRepository();
+    const connectionsRepo = new InMemoryProviderConnectionRepository();
+    const connectionsService = new ProviderConnectionService(connectionsRepo);
+    const logger = new RecordingLogger();
+
+    const conn = await connectionsRepo.create({
+      workspaceId: "11111111-1111-4111-8111-111111111111",
+      provider: "other",
+      label: "Local Stub",
+      secretRef: "dev:abc",
+      capabilities: ["image_generation"],
+    });
+
+    const storedAssets: Array<{ id: string; bytes: Uint8Array; contentType: string }> = [];
+    const providers = new Map<string, ProviderPort>([
+      ["other", new InMemoryProviderAdapter({ provider: "other" })],
+    ]) as ReadonlyMap<"other", ProviderPort>;
+
+    const worker = new GenerationWorker(
+      providers,
+      generations,
+      { findConnection: (id) => connectionsRepo.findById(id) },
+      {
+        storeGeneratedAsset: async (params) => {
+          const id = randomUUID();
+          storedAssets.push({ id, bytes: params.bytes, contentType: params.contentType });
+          return { id };
+        },
+      },
+      logger,
+    );
+    queue.register("generation.image_generation", (payload) => worker.processImageJob(payload));
+
+    const inner = new GenerationService(providers, generations, queue, logger);
+    const moduleService = new GenerationModuleService(
+      inner,
+      async (workspaceId, userId) => ({ workspaceId, userId, role: "member" }),
+      {
+        connections: connectionsService,
+        rateLimiter: new InMemoryRateLimiter(10, 60_000),
+        generations,
+      },
+    );
+
+    const record = await moduleService.request("user-1", {
+      workspaceId: "11111111-1111-4111-8111-111111111111",
+      providerConnectionId: conn.id,
+      provider: "other",
+      capability: "image_generation",
+      prompt: "Warm coffee studio shot",
+    });
+
+    expect(record.status).toBe("pending");
+    const completed = await generations.findById(record.id);
+    expect(completed?.status).toBe("succeeded");
+    expect(completed?.providerRequestId).toBe("mem_img_0");
+    expect(completed?.outputAssetIds).toHaveLength(1);
+    expect(storedAssets).toHaveLength(1);
+    expect(storedAssets[0]?.contentType).toBe("image/png");
+  });
+
+  it("maps timeout errors to unknown (non-retryable) and content_policy to failed (retryable)", async () => {
+    const queue = new InMemoryQueue();
+    const generations = new InMemoryGenerationRepository();
+    const connectionsRepo = new InMemoryProviderConnectionRepository();
+    const connectionsService = new ProviderConnectionService(connectionsRepo);
+    const logger = new RecordingLogger();
+
+    const conn = await connectionsRepo.create({
+      workspaceId: "11111111-1111-4111-8111-111111111111",
+      provider: "openai",
+      label: "OpenAI",
+      secretRef: "dev:abc",
+      capabilities: ["image_generation"],
+    });
+
+    let mode: "timeout" | "content_policy" | "succeed" = "timeout";
+    const fakePort: ProviderPort = {
+      provider: "openai",
+      supports: (cap) => cap === "image_generation",
+      validateConnection: async () => ({ ok: true, capabilities: ["image_generation"], models: [] }),
+      generateImage: async () => {
+        if (mode === "timeout") throw new ProviderError("timeout", "Timed out", false);
+        if (mode === "content_policy") throw new ProviderError("content_policy", "Blocked", false);
+        return {
+          providerRequestId: "req_retry_ok",
+          assetIds: [],
+          generatedImages: [{ bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }],
+        };
+      },
+    };
+
+    const providers = new Map<ProviderKind, ProviderPort>([["openai", fakePort]]);
+    const worker = new GenerationWorker(
+      providers,
+      generations,
+      { findConnection: (id) => connectionsRepo.findById(id) },
+      { storeGeneratedAsset: async () => ({ id: randomUUID() }) },
+      logger,
+    );
+    queue.register("generation.image_generation", (payload) => worker.processImageJob(payload));
+
+    const inner = new GenerationService(providers, generations, queue, logger);
+    const moduleService = new GenerationModuleService(
+      inner,
+      async (workspaceId, userId) => ({ workspaceId, userId, role: "member" }),
+      { connections: connectionsService, generations },
+    );
+
+    const timedOut = await moduleService.request("user-1", {
+      workspaceId: "11111111-1111-4111-8111-111111111111",
+      providerConnectionId: conn.id,
+      provider: "openai",
+      capability: "image_generation",
+      prompt: "Prompt 1",
+    });
+
+    const afterTimeout = await generations.findById(timedOut.id);
+    expect(afterTimeout?.status).toBe("unknown");
+    await expect(moduleService.retry("user-1", timedOut.id)).rejects.toThrow(/reconciled/);
+    const reconciled = await moduleService.reconcile("user-1", {
+      generationId: timedOut.id,
+      provider: "openai",
+    });
+    expect(reconciled.status).toBe("unknown");
+
+    mode = "content_policy";
+    const rejected = await moduleService.request("user-1", {
+      workspaceId: "11111111-1111-4111-8111-111111111111",
+      providerConnectionId: conn.id,
+      provider: "openai",
+      capability: "image_generation",
+      prompt: "Prompt 2",
+    });
+    const afterRejected = await generations.findById(rejected.id);
+    expect(afterRejected?.status).toBe("failed");
+
+    mode = "succeed";
+    const retried = await moduleService.retry("user-1", rejected.id);
+    expect(retried.id).not.toBe(rejected.id);
+    const retriedDone = await generations.findById(retried.id);
+    expect(retriedDone?.status).toBe("succeeded");
   });
 });

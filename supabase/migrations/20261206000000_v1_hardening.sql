@@ -190,6 +190,12 @@ as $$
   );
 $$;
 
+-- Allow workspace owners to read their newly inserted workspace during INSERT ... RETURNING *
+-- before the AFTER INSERT bootstrap trigger inserts their workspace_members row.
+drop policy if exists workspaces_select_member on public.workspaces;
+create policy workspaces_select_member on public.workspaces
+  for select using (owner_id = auth.uid() or public.is_workspace_member(id));
+
 -- Replace broad "for all" policies on creative tables (viewer read-only, member+ write).
 drop policy if exists brand_kits_member on public.brand_kits;
 create policy brand_kits_select_member on public.brand_kits

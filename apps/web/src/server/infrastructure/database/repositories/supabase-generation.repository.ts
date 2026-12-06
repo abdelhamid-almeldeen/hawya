@@ -1,31 +1,33 @@
 import "server-only";
-import type { Capability, GenerationStatus } from "@hawya/shared";
+import { z } from "zod";
+import { CapabilitySchema, GenerationStatusSchema } from "@hawya/shared";
 import type { GenerationRepository } from "@/server/application/ports";
 import type { CreateGenerationCommand, GenerationRecord } from "@/server/domain/generation";
 import { createSupabaseServerClient } from "../supabase";
 import { throwMappedSupabaseError } from "../errors";
 
-type GenerationRow = {
-  id: string;
-  workspace_id: string;
-  project_id: string | null;
-  provider_connection_id: string | null;
-  provider_request_id: string | null;
-  capability: Capability;
-  status: GenerationStatus;
-  prompt: string;
-  negative_prompt: string | null;
-  parameters: Record<string, unknown> | null;
-  output_asset_id: string | null;
-  error: { category: string; message: string } | null;
-  idempotency_key: string;
-  correlation_id: string;
-  created_by: string | null;
-  created_at: string;
-  updated_at: string;
-};
+const GenerationRowSchema = z.object({
+  id: z.string(),
+  workspace_id: z.string(),
+  project_id: z.string().nullable(),
+  provider_connection_id: z.string().nullable(),
+  provider_request_id: z.string().nullable(),
+  capability: CapabilitySchema,
+  status: GenerationStatusSchema,
+  prompt: z.string(),
+  negative_prompt: z.string().nullable(),
+  parameters: z.record(z.string(), z.unknown()).nullable(),
+  output_asset_id: z.string().nullable(),
+  error: z.object({ category: z.string(), message: z.string() }).nullable(),
+  idempotency_key: z.string(),
+  correlation_id: z.string(),
+  created_by: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
 
-function toGenerationRecord(row: GenerationRow): GenerationRecord {
+function toGenerationRecord(raw: unknown): GenerationRecord {
+  const row = GenerationRowSchema.parse(raw);
   return {
     id: row.id,
     workspaceId: row.workspace_id,
@@ -66,7 +68,7 @@ export class SupabaseGenerationRepository implements GenerationRepository {
         created_by: command.createdBy ?? null,
       })
       .select("*")
-      .single<GenerationRow>();
+      .single();
 
     if (error || !data) throwMappedSupabaseError(error ?? {}, "Create generation");
     return toGenerationRecord(data);
@@ -88,13 +90,16 @@ export class SupabaseGenerationRepository implements GenerationRepository {
     if (patch.error !== undefined) {
       updateFields.error = patch.error;
     }
+    if (patch.parameters !== undefined) {
+      updateFields.parameters = patch.parameters;
+    }
 
     const { data, error } = await supabase
       .from("generations")
       .update(updateFields)
       .eq("id", id)
       .select("*")
-      .single<GenerationRow>();
+      .single();
 
     if (error || !data) throwMappedSupabaseError(error ?? {}, "Update generation status");
     return toGenerationRecord(data);
@@ -106,7 +111,7 @@ export class SupabaseGenerationRepository implements GenerationRepository {
       .from("generations")
       .select("*")
       .eq("id", id)
-      .maybeSingle<GenerationRow>();
+      .maybeSingle();
 
     if (error) throwMappedSupabaseError(error, "Find generation");
     return data ? toGenerationRecord(data) : null;
@@ -122,7 +127,7 @@ export class SupabaseGenerationRepository implements GenerationRepository {
       .select("*")
       .eq("workspace_id", workspaceId)
       .eq("idempotency_key", idempotencyKey)
-      .maybeSingle<GenerationRow>();
+      .maybeSingle();
 
     if (error) throwMappedSupabaseError(error, "Find generation by idempotency key");
     return data ? toGenerationRecord(data) : null;
@@ -140,7 +145,7 @@ export class SupabaseGenerationRepository implements GenerationRepository {
       query = query.eq("project_id", projectId);
     }
 
-    const { data, error } = await query.returns<GenerationRow[]>();
+    const { data, error } = await query;
     if (error) throwMappedSupabaseError(error, "List generations");
     return (data ?? []).map(toGenerationRecord);
   }

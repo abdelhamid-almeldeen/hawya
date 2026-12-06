@@ -32,6 +32,8 @@ describe("V1 hardening SQL migration contracts", () => {
   });
 
   it("enforces role-aware RLS and private brand-assets storage policies", () => {
+    expect(HARDENING_SQL).toContain("drop policy if exists workspaces_select_member");
+    expect(HARDENING_SQL).toContain("owner_id = auth.uid() or public.is_workspace_member(id)");
     expect(HARDENING_SQL).toContain("public.has_min_workspace_role(workspace_id, 'member')");
     expect(HARDENING_SQL).toContain("public.has_min_workspace_role(workspace_id, 'admin')");
     expect(HARDENING_SQL).toContain("create or replace function public.record_audit_event");
@@ -43,6 +45,7 @@ describe("V1 hardening SQL migration contracts", () => {
 
   it("includes an automated SQL verification suite", () => {
     expect(VERIFICATION_SQL).toContain("rollback;");
+    expect(VERIFICATION_SQL).toContain("returning id into _auth_ws");
     expect(VERIFICATION_SQL).toContain("Viewer should not be allowed to insert brand_kits");
     expect(VERIFICATION_SQL).toContain(
       "Member should not be allowed to insert provider_connections",

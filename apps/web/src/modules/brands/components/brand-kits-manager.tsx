@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ColorField } from "@/components/shared/color-field";
 import type { AssetMetadata } from "@/modules/assets/schemas";
 import {
   createBrandKitAction,
@@ -26,43 +27,6 @@ const DEFAULT_FONTS = [
   "Lora",
 ];
 
-function ColorField({
-  id,
-  name,
-  label,
-  defaultValue,
-}: {
-  id: string;
-  name: string;
-  label: string;
-  defaultValue: string;
-}) {
-  const [value, setValue] = useState(defaultValue);
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-neutral-700">
-        {label}
-      </label>
-      <div className="flex items-center gap-2">
-        <input
-          type="color"
-          aria-label={`${label} picker`}
-          value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#111827"}
-          onChange={(e) => setValue(e.target.value)}
-          className="h-10 w-10 cursor-pointer rounded border border-neutral-300 bg-white p-1"
-        />
-        <Input
-          id={id}
-          name={name}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="#111827"
-        />
-      </div>
-    </div>
-  );
-}
-
 export function BrandKitsManager({
   brandKits,
   fontAssets,
@@ -75,6 +39,7 @@ export function BrandKitsManager({
   const [editing, setEditing] = useState<BrandKit | null>(null);
   const [guidelinesLen, setGuidelinesLen] = useState(editing?.guidelines?.length ?? 0);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [createState, createAction, createPending] = useActionState<BrandKitActionState, FormData>(
     createBrandKitAction,
@@ -101,7 +66,14 @@ export function BrandKitsManager({
               </CardDescription>
             </div>
             {editing ? (
-              <Button variant="outline" size="sm" onClick={() => setEditing(null)}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditing(null);
+                  setGuidelinesLen(0);
+                }}
+              >
                 Cancel edit
               </Button>
             ) : null}
@@ -350,15 +322,21 @@ export function BrandKitsManager({
                     <Button
                       variant="destructive"
                       size="sm"
+                      disabled={deletingId === kit.id}
                       onClick={async () => {
+                        setDeletingId(kit.id);
                         setDeleteError(null);
-                        const fd = new FormData();
-                        fd.set("id", kit.id);
-                        const res = await deleteBrandKitAction(fd);
-                        if (res.error) setDeleteError(res.error);
+                        try {
+                          const fd = new FormData();
+                          fd.set("id", kit.id);
+                          const res = await deleteBrandKitAction(fd);
+                          if (res.error) setDeleteError(res.error);
+                        } finally {
+                          setDeletingId(null);
+                        }
                       }}
                     >
-                      Delete
+                      {deletingId === kit.id ? "Deleting…" : "Delete"}
                     </Button>
                   </div>
                 ) : null}

@@ -9,16 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { BrandKit } from "@/modules/brands/schemas";
-import { AssetMetadataSchema } from "../schemas";
+import { fetchWorkspaceAssets } from "../client";
 import type { AssetWithSignedUrl } from "../services";
-
-const AssetWithSignedUrlSchema = AssetMetadataSchema.extend({
-  signedUrl: z.string(),
-});
-
-const AssetsListResponseSchema = z.object({
-  assets: z.array(AssetWithSignedUrlSchema),
-});
 
 const PresignUploadResponseSchema = z.object({
   assetId: z.uuid().optional(),
@@ -55,12 +47,9 @@ export function AssetsManager({
     filterKind === "all" ? assets : assets.filter((asset) => asset.kind === filterKind);
 
   async function refreshAssets() {
-    const res = await fetch("/api/assets");
-    if (res.ok) {
-      const parsed = AssetsListResponseSchema.safeParse(await res.json());
-      if (parsed.success) {
-        setAssets(parsed.data.assets);
-      }
+    const nextAssets = await fetchWorkspaceAssets();
+    if (nextAssets) {
+      setAssets(nextAssets);
     }
     router.refresh();
   }
@@ -147,12 +136,17 @@ export function AssetsManager({
     try {
       const res = await fetch(`/api/assets/${id}`, { method: "DELETE" });
       if (!res.ok) {
-        const data = ApiErrorResponseSchema.parse(await res.json());
-        setError(data.error?.message ?? "Failed to delete asset.");
+        const raw = await res.json().catch(() => null);
+        const parsed = ApiErrorResponseSchema.safeParse(raw);
+        setError(
+          (parsed.success ? parsed.data.error?.message : undefined) ?? "Failed to delete asset.",
+        );
         return;
       }
       setSuccess("Asset deleted.");
       await refreshAssets();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete asset.");
     } finally {
       setDeletingId(null);
     }
@@ -178,7 +172,10 @@ export function AssetsManager({
                 <select
                   id="asset-kind"
                   value={kind}
-                  onChange={(e) => setKind(e.target.value as AssetKind)}
+                  onChange={(e) => {
+                    const parsed = AssetKindSchema.safeParse(e.target.value);
+                    if (parsed.success) setKind(parsed.data);
+                  }}
                   className="h-10 rounded-md border border-neutral-300 bg-white px-3 text-sm"
                 >
                   {AssetKindSchema.options

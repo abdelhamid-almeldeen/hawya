@@ -3,6 +3,7 @@ import type {
   Capability,
   GenerationStatus,
   ProjectStatus,
+  ProviderKind,
   WorkspaceRole,
 } from "@hawya/shared";
 import type { AuditEvent, BackgroundJob } from "../jobs/types";
@@ -58,7 +59,7 @@ export type ReconciliationResult = {
  */
 
 export interface ProviderPort {
-  readonly provider: string;
+  readonly provider: ProviderKind;
   supports(capability: Capability): boolean;
   validateConnection(secretRef: string): Promise<ConnectionValidationResult>;
   generateImage(request: NormalizedImageRequest, secretRef: string): Promise<ProviderResult>;

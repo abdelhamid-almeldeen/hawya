@@ -1,5 +1,5 @@
 import type { ProviderKind } from "@hawya/shared";
-import { AppError } from "@/lib/errors/app-error";
+import { NotFoundError } from "@/server/domain/errors";
 import type { ProviderPort } from "@/server/application/ports";
 
 /**
@@ -13,13 +13,13 @@ export class ProviderRegistry {
   private readonly ports = new Map<ProviderKind, ProviderPort>();
 
   register(port: ProviderPort): void {
-    this.ports.set(port.provider as ProviderKind, port);
+    this.ports.set(port.provider, port);
   }
 
   get(provider: ProviderKind): ProviderPort {
     const port = this.ports.get(provider);
     if (!port) {
-      throw AppError.notFound(`No adapter registered for provider "${provider}"`);
+      throw new NotFoundError(`No adapter registered for provider "${provider}"`);
     }
     return port;
   }

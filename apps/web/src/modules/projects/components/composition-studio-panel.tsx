@@ -9,6 +9,7 @@ import {
 } from "@hawya/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ColorField } from "@/components/shared/color-field";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { AssetWithSignedUrl } from "@/modules/assets/services";
@@ -179,6 +180,7 @@ export function CompositionStudioPanel({
               .slice()
               .sort((a, b) => a.zIndex - b.zIndex || a.id.localeCompare(b.id))
               .map((layer) => {
+                if (layer.type === "background") return null;
                 const box = layoutBoxes.boxes.get(layer.id);
                 if (!box) return null;
                 const stylePct = {
@@ -209,7 +211,10 @@ export function CompositionStudioPanel({
                 }
 
                 if (layer.type === "call_to_action") {
-                  const ctaPx = Math.max(10, Math.round(box.height * 0.42 * previewScale));
+                  const ctaPx = Math.max(
+                    10,
+                    Math.round(Math.min(48, Math.round(box.height * 0.42)) * previewScale),
+                  );
                   return (
                     <div
                       key={layer.id}
@@ -285,7 +290,10 @@ export function CompositionStudioPanel({
                 id="comp-ratio"
                 value={aspectRatio}
                 disabled={!canEdit}
-                onChange={(e) => onAspectRatioChange(e.target.value as AspectRatio)}
+                onChange={(e) => {
+                  const parsed = AspectRatioSchema.safeParse(e.target.value);
+                  if (parsed.success) onAspectRatioChange(parsed.data);
+                }}
                 className="h-10 rounded-md border border-neutral-300 bg-white px-3 text-sm"
               >
                 {AspectRatioSchema.options.map((r) => (
@@ -378,72 +386,30 @@ export function CompositionStudioPanel({
 
                 {layer.type !== "logo" && layer.type !== "background" ? (
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    <label className="flex flex-col gap-1">
-                      <span>Text color</span>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="color"
-                          aria-label={`${layer.type} text color`}
-                          disabled={!canEdit}
-                          value={
-                            /^#[0-9a-fA-F]{6}$/.test(layer.style?.color ?? "")
-                              ? layer.style?.color
-                              : "#111827"
-                          }
-                          onChange={(e) =>
-                            updateLayerStyle(layer.id, layer.style, "color", e.target.value)
-                          }
-                          className="h-8 w-8 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
-                        />
-                        <Input
-                          aria-label={`${layer.type} text hex`}
-                          disabled={!canEdit}
-                          value={layer.style?.color ?? "#111827"}
-                          onChange={(e) =>
-                            updateLayerStyle(layer.id, layer.style, "color", e.target.value)
-                          }
-                        />
-                      </div>
-                    </label>
+                    <ColorField
+                      compact
+                      label="Text color"
+                      pickerAriaLabel={`${layer.type} text color`}
+                      hexAriaLabel={`${layer.type} text hex`}
+                      disabled={!canEdit}
+                      value={layer.style?.color ?? "#111827"}
+                      onChange={(nextColor) =>
+                        updateLayerStyle(layer.id, layer.style, "color", nextColor)
+                      }
+                    />
 
                     {layer.type === "call_to_action" ? (
-                      <label className="flex flex-col gap-1">
-                        <span>CTA background</span>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="color"
-                            aria-label="CTA background color"
-                            disabled={!canEdit}
-                            value={
-                              /^#[0-9a-fA-F]{6}$/.test(layer.style?.backgroundColor ?? "")
-                                ? layer.style?.backgroundColor
-                                : "#111827"
-                            }
-                            onChange={(e) =>
-                              updateLayerStyle(
-                                layer.id,
-                                layer.style,
-                                "backgroundColor",
-                                e.target.value,
-                              )
-                            }
-                            className="h-8 w-8 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
-                          />
-                          <Input
-                            aria-label="CTA background hex"
-                            disabled={!canEdit}
-                            value={layer.style?.backgroundColor ?? "#111827"}
-                            onChange={(e) =>
-                              updateLayerStyle(
-                                layer.id,
-                                layer.style,
-                                "backgroundColor",
-                                e.target.value,
-                              )
-                            }
-                          />
-                        </div>
-                      </label>
+                      <ColorField
+                        compact
+                        label="CTA background"
+                        pickerAriaLabel="CTA background color"
+                        hexAriaLabel="CTA background hex"
+                        disabled={!canEdit}
+                        value={layer.style?.backgroundColor ?? "#111827"}
+                        onChange={(nextColor) =>
+                          updateLayerStyle(layer.id, layer.style, "backgroundColor", nextColor)
+                        }
+                      />
                     ) : (
                       <label className="flex flex-col gap-1">
                         <span>Font size (px)</span>

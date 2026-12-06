@@ -1,6 +1,6 @@
 import { ErrorCodes } from "@hawya/shared";
+import { DomainError } from "@/server/domain/errors";
 import type { ProviderErrorCategory } from "@/server/domain/provider/types";
-import { AppError } from "@/lib/errors/app-error";
 
 /**
  * Maps provider-specific error categories onto the public error vocabulary.
@@ -21,11 +21,11 @@ const CATEGORY_TO_CODE: Record<
   unknown: ErrorCodes.ProviderUnknown,
 };
 
-export function toAppError(
+export function toDomainError(
   category: ProviderErrorCategory,
   message: string,
   cause?: unknown,
-): AppError {
+): DomainError {
   const code = CATEGORY_TO_CODE[category];
-  return AppError.withCode(code, message, { cause });
+  return new DomainError(code, message, cause !== undefined ? { cause } : undefined);
 }

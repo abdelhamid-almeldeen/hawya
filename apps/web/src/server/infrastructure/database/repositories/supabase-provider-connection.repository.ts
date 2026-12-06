@@ -1,24 +1,26 @@
 import "server-only";
-import type { Capability, ProviderKind } from "@hawya/shared";
+import { z } from "zod";
+import { CapabilitySchema, ProviderKindSchema } from "@hawya/shared";
 import type { ProviderConnectionRepository } from "@/server/application/ports";
 import type { CreateProviderConnectionData, ProviderConnection } from "@/server/domain/entities";
 import { createSupabaseServerClient } from "../supabase";
 import { throwMappedSupabaseError } from "../errors";
 
-type ProviderConnectionRow = {
-  id: string;
-  workspace_id: string;
-  provider: ProviderKind;
-  label: string;
-  secret_ref: string;
-  capabilities: Capability[];
-  model: string | null;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-};
+const ProviderConnectionRowSchema = z.object({
+  id: z.string(),
+  workspace_id: z.string(),
+  provider: ProviderKindSchema,
+  label: z.string(),
+  secret_ref: z.string(),
+  capabilities: z.array(CapabilitySchema),
+  model: z.string().nullable(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
 
-function toConnection(row: ProviderConnectionRow): ProviderConnection {
+function toConnection(raw: unknown): ProviderConnection {
+  const row = ProviderConnectionRowSchema.parse(raw);
   return {
     id: row.id,
     workspaceId: row.workspace_id,
@@ -50,7 +52,7 @@ export class SupabaseProviderConnectionRepository implements ProviderConnectionR
         created_by: input.createdBy ?? null,
       })
       .select("*")
-      .single<ProviderConnectionRow>();
+      .single();
 
     if (error || !data) throwMappedSupabaseError(error ?? {}, "Create provider connection");
     return toConnection(data);
@@ -62,7 +64,7 @@ export class SupabaseProviderConnectionRepository implements ProviderConnectionR
       .from("provider_connections")
       .select("*")
       .eq("id", id)
-      .maybeSingle<ProviderConnectionRow>();
+      .maybeSingle();
 
     if (error) throwMappedSupabaseError(error, "Find provider connection");
     return data ? toConnection(data) : null;
@@ -74,8 +76,7 @@ export class SupabaseProviderConnectionRepository implements ProviderConnectionR
       .from("provider_connections")
       .select("*")
       .eq("workspace_id", workspaceId)
-      .order("created_at", { ascending: false })
-      .returns<ProviderConnectionRow[]>();
+      .order("created_at", { ascending: false });
 
     if (error) throwMappedSupabaseError(error, "List provider connections");
     return (data ?? []).map(toConnection);
@@ -88,7 +89,7 @@ export class SupabaseProviderConnectionRepository implements ProviderConnectionR
       .update({ is_active: isActive })
       .eq("id", id)
       .select("*")
-      .single<ProviderConnectionRow>();
+      .single();
 
     if (error || !data) throwMappedSupabaseError(error ?? {}, "Update provider connection");
     return toConnection(data);

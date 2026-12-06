@@ -199,6 +199,44 @@ describe("GenerationService", () => {
     expect(logger.warnings[0]?.fields?.providerRequestId).toBe("req_vendor_999");
   });
 
+  it("clears stale error when provider reconciliation returns error: null", async () => {
+    const queue = new InMemoryQueue();
+    queue.register("generation.image_generation", async () => {});
+    const generations = new InMemoryGenerationRepository();
+    const logger = new RecordingLogger();
+    const baseAdapter = new InMemoryProviderAdapter({ provider: "openai" });
+    baseAdapter.reconcileGeneration = async (providerRequestId) => ({
+      status: "succeeded",
+      providerRequestId,
+      error: null,
+    });
+    const service = new GenerationService(
+      new Map([["openai", baseAdapter]]),
+      generations,
+      queue,
+      logger,
+    );
+
+    const record = await service.requestGeneration({
+      workspaceId: "workspace-1",
+      provider: "openai",
+      capability: "image_generation",
+      prompt: "A product photo",
+    });
+    await generations.updateStatus(record.id, "unknown", {
+      providerRequestId: "req_clear_1",
+      error: { category: "timeout", message: "Timed out" },
+    });
+
+    const reconciled = await service.reconcile({
+      generationId: record.id,
+      provider: "openai",
+      secretRef: "dev:abc",
+    });
+    expect(reconciled.status).toBe("succeeded");
+    expect(reconciled.error).toBeNull();
+  });
+
   it("deduplicates repeated requests sharing the same workspace-scoped idempotencyKey", async () => {
     const { service, enqueued } = buildService();
     const first = await service.requestGeneration({

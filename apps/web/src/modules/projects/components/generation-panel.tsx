@@ -44,20 +44,31 @@ export function GenerationPanel({
   const [selectedConnectionId, setSelectedConnectionId] = useState(imageConnections[0]?.id ?? "");
   const [prompt, setPrompt] = useState(initialPrompt);
   const [generating, setGenerating] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function refreshGenerations() {
-    const res = await fetch(`/api/generations?projectId=${projectId}`);
-    if (res.ok) {
-      const parsed = GenerationListResponseSchema.safeParse(await res.json());
+    setRefreshing(true);
+    try {
+      const res = await fetch(`/api/generations?projectId=${projectId}`);
+      if (!res.ok) {
+        setError("Failed to refresh generation history.");
+        return;
+      }
+      const raw = await res.json().catch(() => null);
+      const parsed = GenerationListResponseSchema.safeParse(raw);
       if (parsed.success) {
         setGenerations(parsed.data.generations);
       }
-    }
-    if (onAssetsChanged) {
-      await onAssetsChanged();
+      if (onAssetsChanged) {
+        await onAssetsChanged();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to refresh generation history.");
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -108,15 +119,21 @@ export function GenerationPanel({
     setMessage(null);
     try {
       const res = await fetch(`/api/generations/${id}/reconcile`, { method: "POST" });
-      const data = GenerationApiResponseSchema.parse(await res.json());
+      const raw = await res.json().catch(() => null);
+      const parsed = GenerationApiResponseSchema.safeParse(raw);
       if (!res.ok) {
-        setError(data.error?.message ?? "Reconciliation failed.");
+        setError(
+          (parsed.success ? parsed.data.error?.message : undefined) ?? "Reconciliation failed.",
+        );
         return;
       }
+      const generation = parsed.success ? parsed.data.generation : undefined;
       setMessage(
-        `Reconciliation surfaced status "${data.generation?.status}" (providerRequestId: ${data.generation?.providerRequestId ?? "none"}).`,
+        `Reconciliation surfaced status "${generation?.status ?? "unknown"}" (providerRequestId: ${generation?.providerRequestId ?? "none"}).`,
       );
       await refreshGenerations();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Reconciliation failed.");
     } finally {
       setBusyId(null);
     }
@@ -128,16 +145,20 @@ export function GenerationPanel({
     setMessage(null);
     try {
       const res = await fetch(`/api/generations/${id}/retry`, { method: "POST" });
-      const data = GenerationApiResponseSchema.parse(await res.json());
+      const raw = await res.json().catch(() => null);
+      const parsed = GenerationApiResponseSchema.safeParse(raw);
       if (!res.ok) {
-        setError(data.error?.message ?? "Retry failed.");
+        setError((parsed.success ? parsed.data.error?.message : undefined) ?? "Retry failed.");
         return;
       }
       await refreshGenerations();
-      if (data.generation?.status === "succeeded" && data.generation.outputAssetIds[0]) {
-        onUseBackground(data.generation.outputAssetIds[0]);
+      const generation = parsed.success ? parsed.data.generation : undefined;
+      if (generation?.status === "succeeded" && generation.outputAssetIds[0]) {
+        onUseBackground(generation.outputAssetIds[0]);
       }
-      setMessage(`Retried generation status: ${data.generation?.status}`);
+      setMessage(`Retried generation status: ${generation?.status ?? "pending"}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Retry failed.");
     } finally {
       setBusyId(null);
     }
@@ -152,8 +173,8 @@ export function GenerationPanel({
             Generate on-brand background visuals and reconcile or retry safely.
           </CardDescription>
         </div>
-        <Button size="sm" variant="outline" onClick={refreshGenerations}>
-          Refresh
+        <Button size="sm" variant="outline" disabled={refreshing} onClick={refreshGenerations}>
+          {refreshing ? "Refreshing…" : "Refresh"}
         </Button>
       </CardHeader>
       <CardContent className="space-y-6">

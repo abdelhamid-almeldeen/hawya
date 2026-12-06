@@ -11,11 +11,15 @@ const ExportErrorSchema = z.object({
   error: z.object({ message: z.string().optional() }).optional(),
 });
 
+const ExportFormatSchema = z.enum(["png", "jpeg", "webp"]);
+type ExportFormat = z.infer<typeof ExportFormatSchema>;
+
 export function VersionExportPanel({
   projectName,
   versions,
   exportVersionId,
   canEdit,
+  restoringVersionId = null,
   onSelectExportVersion,
   onLoadVersion,
   onRestoreVersion,
@@ -24,12 +28,13 @@ export function VersionExportPanel({
   versions: DesignVersion[];
   exportVersionId: string;
   canEdit: boolean;
+  restoringVersionId?: string | null;
   onSelectExportVersion: (versionId: string) => void;
   onLoadVersion: (version: DesignVersion) => void;
   onRestoreVersion: (versionId: string) => void;
 }) {
   const [exportPlatform, setExportPlatform] = useState<Platform>("instagram_post");
-  const [exportFormat, setExportFormat] = useState<"png" | "jpeg" | "webp">("png");
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("png");
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -109,9 +114,10 @@ export function VersionExportPanel({
                       <Button
                         size="sm"
                         variant="secondary"
+                        disabled={restoringVersionId !== null}
                         onClick={() => onRestoreVersion(ver.id)}
                       >
-                        Restore
+                        {restoringVersionId === ver.id ? "Restoring…" : "Restore"}
                       </Button>
                     ) : null}
                   </div>
@@ -157,7 +163,10 @@ export function VersionExportPanel({
               <select
                 id="exp-platform"
                 value={exportPlatform}
-                onChange={(e) => setExportPlatform(e.target.value as Platform)}
+                onChange={(e) => {
+                  const parsed = PlatformSchema.safeParse(e.target.value);
+                  if (parsed.success) setExportPlatform(parsed.data);
+                }}
                 className="h-10 rounded-md border border-neutral-300 bg-white px-3 text-sm"
               >
                 {PlatformSchema.options.map((p) => {
@@ -178,7 +187,10 @@ export function VersionExportPanel({
               <select
                 id="exp-format"
                 value={exportFormat}
-                onChange={(e) => setExportFormat(e.target.value as "png" | "jpeg" | "webp")}
+                onChange={(e) => {
+                  const parsed = ExportFormatSchema.safeParse(e.target.value);
+                  if (parsed.success) setExportFormat(parsed.data);
+                }}
                 className="h-10 rounded-md border border-neutral-300 bg-white px-3 text-sm"
               >
                 <option value="png">PNG</option>

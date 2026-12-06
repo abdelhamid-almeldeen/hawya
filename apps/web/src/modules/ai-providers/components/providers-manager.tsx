@@ -34,6 +34,7 @@ export function ProvidersManager({
     error: string | null;
     success: string | null;
   }>({ error: null, success: null });
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const [createState, createAction, createPending] = useActionState<ProviderActionState, FormData>(
     createProviderConnectionAction,
@@ -41,16 +42,22 @@ export function ProvidersManager({
   );
 
   async function runRowAction(
+    key: string,
     fn: (fd: FormData) => Promise<ProviderActionState>,
     entries: Record<string, string>,
   ) {
+    setBusyKey(key);
     setStatusMessage({ error: null, success: null });
-    const fd = new FormData();
-    for (const [k, v] of Object.entries(entries)) {
-      fd.set(k, v);
+    try {
+      const fd = new FormData();
+      for (const [k, v] of Object.entries(entries)) {
+        fd.set(k, v);
+      }
+      const res = await fn(fd);
+      setStatusMessage(res);
+    } finally {
+      setBusyKey(null);
     }
-    const res = await fn(fd);
-    setStatusMessage(res);
   }
 
   return (
@@ -200,36 +207,43 @@ export function ProvidersManager({
                     <Button
                       size="sm"
                       variant="outline"
+                      disabled={busyKey !== null}
                       onClick={() =>
-                        runRowAction(validateProviderConnectionAction, {
+                        runRowAction(`${conn.id}:validate`, validateProviderConnectionAction, {
                           connectionId: conn.id,
                         })
                       }
                     >
-                      Validate
+                      {busyKey === `${conn.id}:validate` ? "Working…" : "Validate"}
                     </Button>
                     <Button
                       size="sm"
                       variant="secondary"
+                      disabled={busyKey !== null}
                       onClick={() =>
-                        runRowAction(toggleProviderConnectionAction, {
+                        runRowAction(`${conn.id}:toggle`, toggleProviderConnectionAction, {
                           connectionId: conn.id,
                           isActive: String(!conn.isActive),
                         })
                       }
                     >
-                      {conn.isActive ? "Disable" : "Enable"}
+                      {busyKey === `${conn.id}:toggle`
+                        ? "Working…"
+                        : conn.isActive
+                          ? "Disable"
+                          : "Enable"}
                     </Button>
                     <Button
                       size="sm"
                       variant="destructive"
+                      disabled={busyKey !== null}
                       onClick={() =>
-                        runRowAction(disconnectProviderConnectionAction, {
+                        runRowAction(`${conn.id}:delete`, disconnectProviderConnectionAction, {
                           connectionId: conn.id,
                         })
                       }
                     >
-                      Disconnect
+                      {busyKey === `${conn.id}:delete` ? "Working…" : "Disconnect"}
                     </Button>
                   </div>
                 ) : null}

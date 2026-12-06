@@ -25,6 +25,7 @@ export function ProjectsManager({
   canEdit: boolean;
 }) {
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [state, formAction, pending] = useActionState<ProjectActionState, FormData>(
     createProjectAction,
     { error: null, success: null },
@@ -139,15 +140,21 @@ export function ProjectsManager({
                     <Button
                       size="sm"
                       variant="destructive"
+                      disabled={deletingId === project.id}
                       onClick={async () => {
+                        setDeletingId(project.id);
                         setDeleteError(null);
-                        const fd = new FormData();
-                        fd.set("id", project.id);
-                        const res = await deleteProjectAction(fd);
-                        if (res.error) setDeleteError(res.error);
+                        try {
+                          const fd = new FormData();
+                          fd.set("id", project.id);
+                          const res = await deleteProjectAction(fd);
+                          if (res.error) setDeleteError(res.error);
+                        } finally {
+                          setDeletingId(null);
+                        }
                       }}
                     >
-                      Delete
+                      {deletingId === project.id ? "Deleting…" : "Delete"}
                     </Button>
                   ) : null}
                 </CardContent>

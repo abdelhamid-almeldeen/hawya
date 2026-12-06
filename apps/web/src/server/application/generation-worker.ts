@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   ASPECT_RATIO_DIMENSIONS,
-  type AspectRatio,
+  AspectRatioSchema,
   type Capability,
   type ProviderKind,
 } from "@hawya/shared";
@@ -57,11 +57,8 @@ export class GenerationWorker {
 
   async processImageJob(payload: Record<string, unknown>): Promise<void> {
     await this.runJob(payload, async (record, port, connection) => {
-      const aspectRatio =
-        typeof record.parameters?.aspectRatio === "string" &&
-        record.parameters.aspectRatio in ASPECT_RATIO_DIMENSIONS
-          ? (record.parameters.aspectRatio as AspectRatio)
-          : "1:1";
+      const parsedAspectRatio = AspectRatioSchema.safeParse(record.parameters?.aspectRatio);
+      const aspectRatio = parsedAspectRatio.success ? parsedAspectRatio.data : "4:5";
       const dims = ASPECT_RATIO_DIMENSIONS[aspectRatio];
 
       const result = await port.generateImage(

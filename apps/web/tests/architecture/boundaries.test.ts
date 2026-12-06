@@ -62,14 +62,14 @@ describe("architecture boundaries", () => {
     }
   });
 
-  it("server layers never depend on feature modules", () => {
+  it("server layers never depend on feature modules or lib utilities", () => {
     const files = walk(SERVER);
     expect(files.length).toBeGreaterThan(0);
 
     for (const file of files) {
       for (const imported of importsOf(file)) {
-        const dependsOnModules = /(^|\/)modules(\/|$)/.test(imported);
-        expect(dependsOnModules, `${file} must not import "${imported}"`).toBe(false);
+        const leaksOutward = /(^|\/)(modules|lib)(\/|$)/.test(imported);
+        expect(leaksOutward, `${file} must not import "${imported}"`).toBe(false);
       }
     }
   });

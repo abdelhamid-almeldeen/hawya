@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { z } from "zod";
 import type { AspectRatio, ProjectStatus } from "@hawya/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { MaskedProviderConnection } from "@/modules/ai-providers/schemas";
-import { AssetMetadataSchema } from "@/modules/assets/schemas";
+import { fetchWorkspaceAssets } from "@/modules/assets/client";
 import type { AssetWithSignedUrl } from "@/modules/assets/services";
 import type { BrandKit } from "@/modules/brands/schemas";
 import { restoreDesignVersionAction, saveDesignVersionAction } from "@/modules/composition/actions";
@@ -18,10 +17,6 @@ import { ALLOWED_PROJECT_STATUS_TRANSITIONS, type Project } from "../schemas";
 import { CompositionStudioPanel } from "./composition-studio-panel";
 import { GenerationPanel } from "./generation-panel";
 import { VersionExportPanel } from "./version-export-panel";
-
-const AssetsListResponseSchema = z.object({
-  assets: z.array(AssetMetadataSchema.extend({ signedUrl: z.string() })),
-});
 
 export function ProjectStudio({
   project: initialProject,
@@ -86,33 +81,37 @@ export function ProjectStudio({
   );
 
   const [savingVersion, setSavingVersion] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null);
   const [compMessage, setCompMessage] = useState<string | null>(null);
   const [compError, setCompError] = useState<string | null>(null);
   const [exportVersionId, setExportVersionId] = useState<string>(latestVersion?.id ?? "");
 
   async function refreshAssets() {
-    const res = await fetch("/api/assets");
-    if (res.ok) {
-      const parsed = AssetsListResponseSchema.safeParse(await res.json());
-      if (parsed.success) {
-        setAssets(parsed.data.assets);
-      }
+    const nextAssets = await fetchWorkspaceAssets();
+    if (nextAssets) {
+      setAssets(nextAssets);
     }
     router.refresh();
   }
 
   async function handleStatusTransition(nextStatus: ProjectStatus) {
+    setUpdatingStatus(true);
     setStatusError(null);
-    const fd = new FormData();
-    fd.set("id", project.id);
-    fd.set("status", nextStatus);
-    const res = await updateProjectStatusAction(fd);
-    if (res.error) {
-      setStatusError(res.error);
-      return;
+    try {
+      const fd = new FormData();
+      fd.set("id", project.id);
+      fd.set("status", nextStatus);
+      const res = await updateProjectStatusAction(fd);
+      if (res.error) {
+        setStatusError(res.error);
+        return;
+      }
+      setProject((prev) => ({ ...prev, status: nextStatus }));
+      router.refresh();
+    } finally {
+      setUpdatingStatus(false);
     }
-    setProject((prev) => ({ ...prev, status: nextStatus }));
-    router.refresh();
   }
 
   async function handleSaveVersion() {
@@ -137,20 +136,25 @@ export function ProjectStudio({
   }
 
   async function handleRestoreVersion(versionId: string) {
+    setRestoringVersionId(versionId);
     setCompError(null);
     setCompMessage(null);
-    const res = await restoreDesignVersionAction(versionId);
-    if (!res.ok) {
-      setCompError(res.error);
-      return;
+    try {
+      const res = await restoreDesignVersionAction(versionId);
+      if (!res.ok) {
+        setCompError(res.error);
+        return;
+      }
+      setVersions((prev) => [res.version, ...prev]);
+      setAspectRatio(res.version.composition.aspectRatio);
+      setBackgroundAssetId(res.version.backgroundAssetId);
+      setLayers(res.version.composition.layers);
+      setExportVersionId(res.version.id);
+      setCompMessage(`Restored into new version v${res.version.version}.`);
+      router.refresh();
+    } finally {
+      setRestoringVersionId(null);
     }
-    setVersions((prev) => [res.version, ...prev]);
-    setAspectRatio(res.version.composition.aspectRatio);
-    setBackgroundAssetId(res.version.backgroundAssetId);
-    setLayers(res.version.composition.layers);
-    setExportVersionId(res.version.id);
-    setCompMessage(`Restored into new version v${res.version.version}.`);
-    router.refresh();
   }
 
   const imageAssets = assets.filter((a) => a.contentType.startsWith("image/"));
@@ -175,9 +179,10 @@ export function ProjectStudio({
                 key={status}
                 size="sm"
                 variant={status === "archived" ? "outline" : "secondary"}
+                disabled={updatingStatus}
                 onClick={() => handleStatusTransition(status)}
               >
-                Mark {status}
+                {updatingStatus ? "Updating…" : `Mark ${status}`}
               </Button>
             ))}
           </div>
@@ -222,6 +227,7 @@ export function ProjectStudio({
         versions={versions}
         exportVersionId={exportVersionId}
         canEdit={canEdit}
+        restoringVersionId={restoringVersionId}
         onSelectExportVersion={setExportVersionId}
         onLoadVersion={(ver) => {
           setAspectRatio(ver.composition.aspectRatio);

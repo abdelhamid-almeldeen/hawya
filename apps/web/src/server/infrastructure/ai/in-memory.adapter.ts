@@ -6,6 +6,7 @@ import type {
   NormalizedTextRequest,
   ProviderPort,
   ProviderResult,
+  ReconciliationResult,
 } from "@/server/application/ports";
 
 // Valid 1x1 neutral-tinted PNG (68 bytes) so local in-memory generations produce real readable image assets.
@@ -63,9 +64,9 @@ export class InMemoryProviderAdapter implements ProviderPort {
     };
   }
 
-  async reconcileGeneration(providerRequestId: string) {
+  async reconcileGeneration(providerRequestId: string): Promise<ReconciliationResult> {
     return {
-      status: "unknown" as const,
+      status: "unknown",
       providerRequestId,
     };
   }

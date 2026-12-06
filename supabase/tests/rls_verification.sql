@@ -11,8 +11,8 @@ declare
   _outsider_id uuid := '44444444-4444-4444-8444-444444444444';
   _ws1 uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   _ws2 uuid := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  _auth_ws uuid;
   _kit_id uuid;
-  _created_at timestamptz;
   _updated_at timestamptz;
   _count integer;
 begin
@@ -122,12 +122,23 @@ begin
     null;
   end;
 
-  -- Verify updated_at trigger advances timestamp on update inside the transaction
-  update public.brand_kits set created_at = now() - interval '1 hour' where id = _kit_id;
-  select created_at into _created_at from public.brand_kits where id = _kit_id;
+  -- 8b. Verify authenticated user can create a workspace with RETURNING * and become owner
+  perform set_config('request.jwt.claim.sub', _owner_id::text, true);
+  insert into public.workspaces (name, slug, owner_id)
+  values ('Auth Created WS', 'auth-created-ws', _owner_id)
+  returning id into _auth_ws;
+  if _auth_ws is null or not exists (
+    select 1 from public.workspace_members
+    where workspace_id = _auth_ws and user_id = _owner_id and role = 'owner'
+  ) then
+    raise exception 'Authenticated workspace creation failed or did not bootstrap owner membership';
+  end if;
+
+  -- Verify updated_at trigger resets timestamp back to now() on update inside the transaction
+  update public.brand_kits set updated_at = now() - interval '1 hour' where id = _kit_id;
   update public.brand_kits set name = 'Member Kit Updated' where id = _kit_id;
   select updated_at into _updated_at from public.brand_kits where id = _kit_id;
-  if _updated_at <= _created_at then
+  if _updated_at <= now() - interval '30 minutes' then
     raise exception 'updated_at trigger did not maintain timestamp on update';
   end if;
 

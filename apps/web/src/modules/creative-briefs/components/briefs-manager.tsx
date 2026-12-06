@@ -60,6 +60,7 @@ export function BriefsManager({
   const [callToAction, setCallToAction] = useState("");
   const [visualDirection, setVisualDirection] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const imageConnections = connections.filter(
     (c) => c.isActive && c.capabilities.includes("image_generation"),
@@ -251,7 +252,10 @@ export function BriefsManager({
                     id="brief-platform"
                     name="platform"
                     value={platform}
-                    onChange={(e) => setPlatform(e.target.value as Platform)}
+                    onChange={(e) => {
+                      const parsed = PlatformSchema.safeParse(e.target.value);
+                      if (parsed.success) setPlatform(parsed.data);
+                    }}
                     className="h-10 rounded-md border border-neutral-300 bg-white px-3 text-sm"
                   >
                     {PlatformSchema.options.map((p) => (
@@ -270,7 +274,14 @@ export function BriefsManager({
                     id="brief-ratio"
                     name="aspectRatio"
                     value={aspectRatio}
-                    onChange={(e) => setAspectRatio(e.target.value as AspectRatio | "")}
+                    onChange={(e) => {
+                      if (e.target.value === "") {
+                        setAspectRatio("");
+                        return;
+                      }
+                      const parsed = AspectRatioSchema.safeParse(e.target.value);
+                      if (parsed.success) setAspectRatio(parsed.data);
+                    }}
                     className="h-10 rounded-md border border-neutral-300 bg-white px-3 text-sm"
                   >
                     <option value="">Unspecified</option>
@@ -538,15 +549,21 @@ export function BriefsManager({
                       <Button
                         variant="destructive"
                         size="sm"
+                        disabled={deletingId === brief.id}
                         onClick={async () => {
+                          setDeletingId(brief.id);
                           setDeleteError(null);
-                          const fd = new FormData();
-                          fd.set("id", brief.id);
-                          const res = await deleteBriefAction(fd);
-                          if (res.error) setDeleteError(res.error);
+                          try {
+                            const fd = new FormData();
+                            fd.set("id", brief.id);
+                            const res = await deleteBriefAction(fd);
+                            if (res.error) setDeleteError(res.error);
+                          } finally {
+                            setDeletingId(null);
+                          }
                         }}
                       >
-                        Delete
+                        {deletingId === brief.id ? "Deleting…" : "Delete"}
                       </Button>
                     </div>
                   ) : null}

@@ -1,8 +1,4 @@
-import type {
-  AspectRatio,
-  CompositionLayerType,
-  Uuid,
-} from "@hawya/shared";
+import type { AspectRatio, CompositionLayerType, Uuid } from "@hawya/shared";
 
 export type CompositionLayer = {
   id: Uuid;

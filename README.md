@@ -24,21 +24,21 @@ expertise.
 
 ## Stack
 
-| Concern | Choice |
-| --- | --- |
-| Framework | Next.js (App Router) + TypeScript (strict) |
-| Package manager | npm (workspaces) |
-| Deployment | Vercel |
-| Database | PostgreSQL via Supabase |
-| Auth | Supabase Auth |
-| Storage | Supabase Storage (private bucket) |
-| Styling | Tailwind CSS |
-| UI | shadcn-style primitives (hand-rolled) |
-| Validation | Zod |
-| Testing | Vitest |
-| CI | GitHub Actions |
-| AI | Provider-agnostic server-side adapters |
-| Payments | Deferred |
+| Concern         | Choice                                     |
+| --------------- | ------------------------------------------ |
+| Framework       | Next.js (App Router) + TypeScript (strict) |
+| Package manager | npm (workspaces)                           |
+| Deployment      | Vercel                                     |
+| Database        | PostgreSQL via Supabase                    |
+| Auth            | Supabase Auth                              |
+| Storage         | Supabase Storage (private bucket)          |
+| Styling         | Tailwind CSS                               |
+| UI              | shadcn-style primitives (hand-rolled)      |
+| Validation      | Zod                                        |
+| Testing         | Vitest                                     |
+| CI              | GitHub Actions                             |
+| AI              | Provider-agnostic server-side adapters     |
+| Payments        | Deferred                                   |
 
 ## Prerequisites
 

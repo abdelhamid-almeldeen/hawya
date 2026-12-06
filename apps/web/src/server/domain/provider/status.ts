@@ -8,7 +8,12 @@ export const TERMINAL_STATUSES: readonly GenerationStatus[] = ["succeeded", "fai
  * Statuses whose true completion state cannot be inferred. These require
  * explicit reconciliation before any retry or billing decision.
  */
-export const AMBIGUOUS_STATUSES: readonly GenerationStatus[] = ["pending", "queued", "running", "unknown"];
+export const AMBIGUOUS_STATUSES: readonly GenerationStatus[] = [
+  "pending",
+  "queued",
+  "running",
+  "unknown",
+];
 
 export function isTerminal(status: GenerationStatus): boolean {
   return TERMINAL_STATUSES.includes(status);

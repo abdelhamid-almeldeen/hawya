@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { BrandKit, CreateBrandKitInput } from "../schemas/index";
-import { ForbiddenError, NotFoundError } from "../../../server/domain/errors";
+import type { WorkspaceRole } from "@hawya/shared";
+import type { BrandKitRepository } from "@/server/application/ports";
+import type { BrandKit, CreateBrandKitInput, UpdateBrandKitInput } from "../schemas/index";
+import { ForbiddenError, NotFoundError } from "@/server/domain/errors";
+import { assertCanCreateContent } from "@/server/security/authorization";
 
-export interface BrandKitRepository {
-  create(input: { workspaceId: string } & CreateBrandKitInput): Promise<BrandKit>;
-  findById(id: string): Promise<BrandKit | null>;
-  listByWorkspace(workspaceId: string): Promise<BrandKit[]>;
-}
+export type { BrandKitRepository };
 
 export class InMemoryBrandKitRepository implements BrandKitRepository {
   private readonly rows = new Map<string, BrandKit>();
@@ -25,12 +24,33 @@ export class InMemoryBrandKitRepository implements BrandKitRepository {
   async listByWorkspace(workspaceId: string): Promise<BrandKit[]> {
     return [...this.rows.values()].filter((kit) => kit.workspaceId === workspaceId);
   }
+
+  async update(id: string, input: UpdateBrandKitInput): Promise<BrandKit> {
+    const existing = this.rows.get(id);
+    if (!existing) throw new NotFoundError("Brand kit not found", { id });
+    const updated: BrandKit = {
+      ...existing,
+      ...input,
+      updatedAt: new Date().toISOString(),
+    };
+    this.rows.set(id, updated);
+    return updated;
+  }
+
+  async delete(id: string): Promise<void> {
+    this.rows.delete(id);
+  }
 }
 
 export class BrandKitService {
   constructor(private readonly repository: BrandKitRepository) {}
 
-  async create(workspaceId: string, input: CreateBrandKitInput): Promise<BrandKit> {
+  async create(
+    workspaceId: string,
+    input: CreateBrandKitInput,
+    role?: WorkspaceRole,
+  ): Promise<BrandKit> {
+    assertCanCreateContent(role, "brand kits");
     return this.repository.create({ workspaceId, ...input });
   }
 
@@ -41,5 +61,26 @@ export class BrandKitService {
       throw new ForbiddenError("Brand kit belongs to another workspace", { id });
     }
     return kit;
+  }
+
+  async list(workspaceId: string): Promise<BrandKit[]> {
+    return this.repository.listByWorkspace(workspaceId);
+  }
+
+  async update(
+    workspaceId: string,
+    id: string,
+    input: UpdateBrandKitInput,
+    role?: WorkspaceRole,
+  ): Promise<BrandKit> {
+    assertCanCreateContent(role, "brand kits");
+    await this.get(workspaceId, id);
+    return this.repository.update(id, input);
+  }
+
+  async delete(workspaceId: string, id: string, role?: WorkspaceRole): Promise<void> {
+    assertCanCreateContent(role, "brand kits");
+    await this.get(workspaceId, id);
+    await this.repository.delete(id);
   }
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { getEnv } from "../../config/env";
+import { getEnv } from "@/server/config/env";
 
 /**
  * Supabase server client (scoped to the current user via cookies).
@@ -45,9 +45,7 @@ export async function createSupabaseServerClient() {
 export function createSupabaseServiceClient() {
   const env = getEnv();
   if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    throw new Error(
-      "Supabase service role is not configured. Set SUPABASE_SERVICE_ROLE_KEY.",
-    );
+    throw new Error("Supabase service role is not configured. Set SUPABASE_SERVICE_ROLE_KEY.");
   }
   return createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
     cookies: {

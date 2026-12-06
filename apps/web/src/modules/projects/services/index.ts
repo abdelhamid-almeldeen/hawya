@@ -1,19 +1,22 @@
 import { randomUUID } from "node:crypto";
-import type { ProjectStatus } from "@hawya/shared";
-import type { CreateProjectInput, Project } from "../schemas/index";
-import { ForbiddenError, NotFoundError } from "../../../server/domain/errors";
+import type { ProjectStatus, WorkspaceRole } from "@hawya/shared";
+import type { ProjectRepository } from "@/server/application/ports";
+import {
+  ALLOWED_PROJECT_STATUS_TRANSITIONS,
+  type CreateProjectInput,
+  type Project,
+} from "../schemas/index";
+import { ForbiddenError, NotFoundError } from "@/server/domain/errors";
+import { assertCanCreateContent } from "@/server/security/authorization";
 
-export interface ProjectRepository {
-  create(input: { workspaceId: string; createdBy: string | null } & CreateProjectInput): Promise<Project>;
-  findById(id: string): Promise<Project | null>;
-  listByWorkspace(workspaceId: string): Promise<Project[]>;
-  updateStatus(id: string, status: ProjectStatus): Promise<Project>;
-}
+export type { ProjectRepository };
 
 export class InMemoryProjectRepository implements ProjectRepository {
   private readonly rows = new Map<string, Project>();
 
-  async create(input: { workspaceId: string; createdBy: string | null } & CreateProjectInput): Promise<Project> {
+  async create(
+    input: { workspaceId: string; createdBy: string | null } & CreateProjectInput,
+  ): Promise<Project> {
     const now = new Date().toISOString();
     const project: Project = {
       id: randomUUID(),
@@ -41,14 +44,11 @@ export class InMemoryProjectRepository implements ProjectRepository {
     this.rows.set(id, updated);
     return updated;
   }
-}
 
-const ALLOWED_TRANSITIONS: Record<ProjectStatus, ProjectStatus[]> = {
-  draft: ["in_progress"],
-  in_progress: ["ready", "archived"],
-  ready: ["in_progress", "archived"],
-  archived: [],
-};
+  async delete(id: string): Promise<void> {
+    this.rows.delete(id);
+  }
+}
 
 export class ProjectService {
   constructor(private readonly repository: ProjectRepository) {}
@@ -57,7 +57,9 @@ export class ProjectService {
     workspaceId: string,
     createdBy: string | null,
     input: CreateProjectInput,
+    role?: WorkspaceRole,
   ): Promise<Project> {
+    assertCanCreateContent(role, "projects");
     return this.repository.create({ workspaceId, createdBy, ...input });
   }
 
@@ -70,15 +72,31 @@ export class ProjectService {
     return project;
   }
 
-  async updateStatus(workspaceId: string, id: string, status: ProjectStatus): Promise<Project> {
+  async list(workspaceId: string): Promise<Project[]> {
+    return this.repository.listByWorkspace(workspaceId);
+  }
+
+  async updateStatus(
+    workspaceId: string,
+    id: string,
+    status: ProjectStatus,
+    role?: WorkspaceRole,
+  ): Promise<Project> {
+    assertCanCreateContent(role, "projects");
     const project = await this.get(workspaceId, id);
-    const allowed = ALLOWED_TRANSITIONS[project.status] ?? [];
+    const allowed = ALLOWED_PROJECT_STATUS_TRANSITIONS[project.status] ?? [];
     if (!allowed.includes(status)) {
-      throw new ForbiddenError(
-        `Cannot transition project from ${project.status} to ${status}`,
-        { from: project.status, to: status },
-      );
+      throw new ForbiddenError(`Cannot transition project from ${project.status} to ${status}`, {
+        from: project.status,
+        to: status,
+      });
     }
     return this.repository.updateStatus(id, status);
+  }
+
+  async delete(workspaceId: string, id: string, role?: WorkspaceRole): Promise<void> {
+    assertCanCreateContent(role, "projects");
+    await this.get(workspaceId, id);
+    await this.repository.delete(id);
   }
 }

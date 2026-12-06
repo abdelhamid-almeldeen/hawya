@@ -1,5 +1,5 @@
 import type { HTMLAttributes } from "react";
-import { cn } from "../../lib/utils/cn";
+import { cn } from "@/lib/utils/cn";
 
 export type BadgeVariant = "default" | "success" | "warning" | "error" | "muted";
 

@@ -1,5 +1,5 @@
 import "server-only";
-import type { AuthPort, AuthResult, SessionUser } from "../../application/ports";
+import type { AuthPort, AuthResult, SessionUser } from "@/server/application/ports";
 import { createSupabaseServerClient } from "../database/supabase";
 
 /**

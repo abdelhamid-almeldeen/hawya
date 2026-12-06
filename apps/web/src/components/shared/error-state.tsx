@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "../../lib/utils/cn";
+import { cn } from "@/lib/utils/cn";
 
 export interface ErrorStateProps {
   title?: string;
@@ -8,7 +8,12 @@ export interface ErrorStateProps {
   className?: string;
 }
 
-export function ErrorState({ title = "Something went wrong", message, retry, className }: ErrorStateProps) {
+export function ErrorState({
+  title = "Something went wrong",
+  message,
+  retry,
+  className,
+}: ErrorStateProps) {
   return (
     <div
       role="alert"

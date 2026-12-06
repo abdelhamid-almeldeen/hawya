@@ -31,7 +31,8 @@ export const ASPECT_RATIO_DIMENSIONS: Record<AspectRatio, { width: number; heigh
   "1.91:1": { width: 1200, height: 630 },
 };
 
-/** Hard upper bound for a single brand-asset upload. */export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+/** Hard upper bound for a single brand-asset upload. */ export const MAX_UPLOAD_BYTES =
+  25 * 1024 * 1024;
 
 /** Content types accepted for brand-asset uploads. */
 export const ALLOWED_UPLOAD_CONTENT_TYPES = [

@@ -15,8 +15,7 @@ export type ModelRef = {
 };
 
 export type ConnectionValidationResult =
-  | { ok: true; capabilities: Capability[]; models: ModelRef[] }
-  | { ok: false; error: string };
+  { ok: true; capabilities: Capability[]; models: ModelRef[] } | { ok: false; error: string };
 
 export type NormalizedImageRequest = {
   prompt: string;
@@ -35,31 +34,35 @@ export type NormalizedTextRequest = {
   temperature?: number;
 };
 
+export type GeneratedImagePayload = {
+  bytes: Uint8Array;
+  contentType: string;
+  fileName?: string;
+};
+
 export type ProviderResult = {
   providerRequestId?: string;
   assetIds: Uuid[];
+  generatedImages?: GeneratedImagePayload[];
   text?: string;
   usage?: { inputTokens?: number; outputTokens?: number };
   metadata?: Record<string, unknown>;
 };
 
 export type ProviderErrorCategory =
-  | "invalid_request"
-  | "auth"
-  | "rate_limit"
-  | "timeout"
-  | "capacity"
-  | "content_policy"
-  | "unknown";
+  "invalid_request" | "auth" | "rate_limit" | "timeout" | "capacity" | "content_policy" | "unknown";
 
 export class ProviderError extends Error {
+  readonly providerRequestId: string | null;
+
   constructor(
     readonly category: ProviderErrorCategory,
     message: string,
     readonly retryable: boolean,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; providerRequestId?: string | null },
   ) {
     super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = "ProviderError";
+    this.providerRequestId = options?.providerRequestId ?? null;
   }
 }

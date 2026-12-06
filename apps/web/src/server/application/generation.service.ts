@@ -1,14 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { Capability, ProviderKind, Uuid } from "@hawya/shared";
-import { AppError } from "../../lib/errors/app-error";
+import { ConflictError, NotFoundError, ValidationError } from "../domain/errors";
 import type { GenerationRecord } from "../domain/generation";
 import { canRetry, isAmbiguous } from "../domain/provider/status";
-import type {
-  GenerationRepository,
-  LoggerPort,
-  ProviderPort,
-  QueuePort,
-} from "./ports";
+import type { GenerationRepository, LoggerPort, ProviderPort, QueuePort } from "./ports";
 
 export type RequestGenerationInput = {
   workspaceId: Uuid;
@@ -17,8 +12,11 @@ export type RequestGenerationInput = {
   provider: ProviderKind;
   capability: Capability;
   prompt: string;
+  negativePrompt?: string;
+  parameters?: Record<string, unknown>;
   correlationId?: string;
   idempotencyKey?: string;
+  createdBy?: Uuid | null;
 };
 
 /**
@@ -39,14 +37,31 @@ export class GenerationService {
   async requestGeneration(input: RequestGenerationInput): Promise<GenerationRecord> {
     const port = this.providers.get(input.provider);
     if (!port) {
-      throw AppError.notFound(`No adapter registered for provider "${input.provider}"`);
+      throw new NotFoundError(`No adapter registered for provider "${input.provider}"`);
     }
     if (!port.supports(input.capability)) {
-      throw AppError.validation(`Provider "${input.provider}" does not support ${input.capability}`);
+      throw new ValidationError(
+        `Provider "${input.provider}" does not support ${input.capability}`,
+      );
     }
 
     const correlationId = input.correlationId ?? randomUUID();
     const idempotencyKey = input.idempotencyKey ?? `${input.workspaceId}:${correlationId}`;
+    const jobType = `generation.${input.capability}`;
+
+    if (this.queue.hasHandler && !this.queue.hasHandler(jobType)) {
+      throw new ValidationError(`Capability "${input.capability}" is not enabled for execution`);
+    }
+
+    if (this.generations.findByIdempotencyKey) {
+      const existing = await this.generations.findByIdempotencyKey(
+        input.workspaceId,
+        idempotencyKey,
+      );
+      if (existing) {
+        return existing;
+      }
+    }
 
     const record = await this.generations.create({
       workspaceId: input.workspaceId,
@@ -54,13 +69,16 @@ export class GenerationService {
       providerConnectionId: input.providerConnectionId ?? null,
       capability: input.capability,
       prompt: input.prompt,
+      negativePrompt: input.negativePrompt ?? null,
+      parameters: input.parameters,
       idempotencyKey,
       correlationId,
+      createdBy: input.createdBy ?? null,
     });
 
     await this.queue.enqueue({
       id: randomUUID(),
-      type: `generation.${input.capability}`,
+      type: jobType,
       payload: { generationId: record.id },
       idempotencyKey,
     });
@@ -84,22 +102,36 @@ export class GenerationService {
    * Deliberately does not retry: the caller must confirm with the provider
    * whether the request completed before re-issuing anything chargeable.
    */
-  async reconcile(input: { generationId: Uuid; provider: ProviderKind }): Promise<GenerationRecord> {
+  async reconcile(input: {
+    generationId: Uuid;
+    provider: ProviderKind;
+    secretRef?: string;
+  }): Promise<GenerationRecord> {
     const record = await this.generations.findById(input.generationId);
-    if (!record) throw AppError.notFound("Generation not found");
+    if (!record) throw new NotFoundError("Generation not found");
 
     if (!isAmbiguous(record.status)) {
-      throw AppError.conflict(`Generation is already in a terminal state: ${record.status}`);
+      throw new ConflictError(`Generation is already in a terminal state: ${record.status}`);
     }
 
     const port = this.providers.get(input.provider);
-    if (!port) throw AppError.notFound(`No adapter registered for provider "${input.provider}"`);
+    if (!port) throw new NotFoundError(`No adapter registered for provider "${input.provider}"`);
 
     this.logger.warn("generation.requires_reconciliation", {
       generationId: record.id,
-      providerRequestId: record.providerConnectionId,
+      providerRequestId: record.providerRequestId,
       status: record.status,
     });
+
+    if (record.providerRequestId && input.secretRef && port.reconcileGeneration) {
+      const resolved = await port.reconcileGeneration(record.providerRequestId, input.secretRef);
+      if (resolved.status !== record.status || resolved.error !== undefined) {
+        return this.generations.updateStatus(record.id, resolved.status, {
+          providerRequestId: resolved.providerRequestId ?? record.providerRequestId,
+          error: resolved.error !== undefined ? resolved.error : record.error,
+        });
+      }
+    }
 
     return record;
   }

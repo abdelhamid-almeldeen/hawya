@@ -8,6 +8,7 @@ import {
 
 export const CreateBriefInputSchema = z.object({
   title: z.string().min(1).max(160),
+  brandKitId: z.uuid().nullable().optional(),
   objective: z.string().max(1000).optional(),
   audience: z.string().max(500).optional(),
   offer: z.string().max(500).optional(),
@@ -20,12 +21,19 @@ export const CreateBriefInputSchema = z.object({
 });
 export type CreateBriefInput = z.input<typeof CreateBriefInputSchema>;
 
+export const UpdateBriefInputSchema = CreateBriefInputSchema.partial().refine(
+  (data) => Object.keys(data).length > 0,
+  "At least one field must be provided",
+);
+export type UpdateBriefInput = z.input<typeof UpdateBriefInputSchema>;
+
 export const CreativeBriefSchema = z.object({
   id: z.uuid(),
   workspaceId: z.uuid(),
   brandKitId: z.uuid().nullable(),
+  createdBy: z.uuid().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
-  ...CreateBriefInputSchema.shape,
+  ...CreateBriefInputSchema.omit({ brandKitId: true }).shape,
 });
 export type CreativeBrief = z.infer<typeof CreativeBriefSchema>;

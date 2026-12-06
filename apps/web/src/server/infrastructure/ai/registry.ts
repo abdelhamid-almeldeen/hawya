@@ -1,6 +1,6 @@
 import type { ProviderKind } from "@hawya/shared";
-import { AppError } from "../../../lib/errors/app-error";
-import type { ProviderPort } from "../../application/ports";
+import { NotFoundError } from "@/server/domain/errors";
+import type { ProviderPort } from "@/server/application/ports";
 
 /**
  * Registry mapping provider kinds to their adapters.
@@ -13,13 +13,13 @@ export class ProviderRegistry {
   private readonly ports = new Map<ProviderKind, ProviderPort>();
 
   register(port: ProviderPort): void {
-    this.ports.set(port.provider as ProviderKind, port);
+    this.ports.set(port.provider, port);
   }
 
   get(provider: ProviderKind): ProviderPort {
     const port = this.ports.get(provider);
     if (!port) {
-      throw AppError.notFound(`No adapter registered for provider "${provider}"`);
+      throw new NotFoundError(`No adapter registered for provider "${provider}"`);
     }
     return port;
   }
@@ -30,5 +30,9 @@ export class ProviderRegistry {
 
   list(): ProviderPort[] {
     return [...this.ports.values()];
+  }
+
+  asMap(): ReadonlyMap<ProviderKind, ProviderPort> {
+    return this.ports;
   }
 }

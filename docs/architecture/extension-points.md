@@ -58,7 +58,7 @@ building it. **None of these are implemented now.**
 ## Advanced image editing
 
 - **Boundary:** `composition` + `infrastructure/ai/editing/`.
-- **Change:** inpainting and element-level editing behind the `image_edit`
+- **Change:** inpainting and element-level editing behind the `image_editing`
   capability.
 - **Dependencies:** a provider that supports editing.
 - **Trigger:** customers request precise edits.

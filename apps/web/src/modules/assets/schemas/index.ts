@@ -15,6 +15,26 @@ export const AssetMetadataSchema = z.object({
 });
 export type AssetMetadata = z.infer<typeof AssetMetadataSchema>;
 
+export const RequestAssetUploadInputSchema = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.string().trim().min(1).max(120),
+  byteSize: z.number().int().positive(),
+  kind: AssetKindSchema,
+  brandKitId: z.uuid().nullable().optional(),
+});
+export type RequestAssetUploadInput = z.infer<typeof RequestAssetUploadInputSchema>;
+
+export const FinalizeAssetUploadInputSchema = z.object({
+  id: z.uuid(),
+  storagePath: z.string().min(1).max(1024),
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.string().trim().min(1).max(120),
+  byteSize: z.number().int().positive(),
+  kind: AssetKindSchema,
+  brandKitId: z.uuid().nullable().optional(),
+});
+export type FinalizeAssetUploadInput = z.infer<typeof FinalizeAssetUploadInputSchema>;
+
 export const UploadConstraintsSchema = z.object({
   maxBytes: z.number().int().positive(),
   allowedContentTypes: z.array(z.string().min(1).max(120)).min(1),
@@ -27,3 +47,10 @@ export const ExportRequestSchema = z.object({
   format: z.enum(["png", "jpeg", "webp"]),
 });
 export type ExportRequest = z.infer<typeof ExportRequestSchema>;
+
+export const ExportDesignVersionRequestSchema = z.object({
+  designVersionId: z.uuid(),
+  platform: PlatformSchema,
+  format: z.enum(["png", "jpeg", "webp"]),
+});
+export type ExportDesignVersionRequest = z.infer<typeof ExportDesignVersionRequestSchema>;
